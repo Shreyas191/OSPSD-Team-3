@@ -91,6 +91,8 @@ tofu init -backend-config="bucket=<project-id>-tofu-state"
 
 In the team's project, use the values of the last apply. `alert_email` is not in the repository, so ask the owner for it. A different value shows in `tofu plan` as a change.
 
+**Plan and apply only with the current `terraform.tfvars`, the one the last apply used, never an older copy.** Optional settings such as `database_backup_environments`, `connections` or `sign_in_redirect_uris` exist only in that file, so a copy without them plans to destroy what they created. On Nov 28, a copy from the day before planned to destroy demo's nightly database backup (10 resources). Before applying, read the plan's "to destroy" count. If it destroys anything you didn't mean to, stop: the file is out of date, so get the current one from the owner and plan again.
+
 The secrets must have a value before Cloud Run can start a revision that reads them, so apply in two steps:
 
 1. **Create the APIs and the empty secrets, then add the values.**
