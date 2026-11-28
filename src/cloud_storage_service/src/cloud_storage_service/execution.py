@@ -55,6 +55,7 @@ from issue_tracker_contract.errors import ErrorCode as IssueErrorCode
 from issue_tracker_contract.errors import ServiceError
 from issue_tracker_contract.models import IssueUpdate
 from sqlalchemy import and_, or_, select, update
+from sqlalchemy.orm import Session
 
 from cloud_storage_service.connections import ProviderNotReadyError
 from cloud_storage_service.proposals import (
@@ -175,6 +176,23 @@ def execute(
         _log_execution(session, proposal_id, final, len(changes))
 
 
+def _require_approved_content(session: Session, proposal: Proposal) -> None:
+    """Refuse unless the approval matches the content about to be acted on (T3).
+
+    The hash is recomputed from the content, not taken from the stored column: content
+    changed after approval (a bug, or a direct database write) doesn't match. Used by both
+    paths that act on a proposal's content: running it, and settling an uncertain change.
+
+    Raises:
+        ProposalError: 409 if there's no approval for exactly this content.
+
+    """
+    approval = session.scalars(select(Approval).where(Approval.proposal_id == proposal.id)).first()
+    running = changes_hash(list(proposal.changes))
+    if approval is None or not (approval.changes_hash == proposal.changes_hash == running):
+        raise ProposalError(409, "conflict", "The proposal has no approval for its current content")
+
+
 def _claim(
     database: Database,
     user_id: uuid.UUID,
@@ -190,18 +208,7 @@ def _claim(
     now = datetime.now(UTC)
     with database.session() as session:
         proposal = get_owned(session, user_id, proposal_id)
-        approval = session.scalars(
-            select(Approval).where(Approval.proposal_id == proposal_id),
-        ).first()
-        # The hash of what is about to run, recomputed, not the stored column: content
-        # changed after approval (a bug, or a direct database write) doesn't match (T3).
-        running = changes_hash(list(proposal.changes))
-        if approval is None or not (approval.changes_hash == proposal.changes_hash == running):
-            raise ProposalError(
-                409,
-                "conflict",
-                "The proposal has no approval for its current content",
-            )
+        _require_approved_content(session, proposal)
         # Claim the proposal atomically, so two concurrent runs can't both execute it. A run
         # silent for STALE_AFTER has stopped; its claim can be taken over.
         result = cast(
@@ -366,6 +373,7 @@ def resolve(  # noqa: PLR0913 (the proposal, the change, the person's answer and
         )
         if held.rowcount != 1:
             raise ProposalError(409, "conflict", "The proposal is running; wait for it to end")
+        _require_approved_content(session, proposal)
         changes: list[dict[str, Any]] = list(proposal.changes)
         if not 0 <= index < len(changes):
             raise ProposalError(404, "not_found", "The proposal has no such change")

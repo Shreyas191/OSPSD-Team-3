@@ -153,6 +153,7 @@ class World:
         self.api = TestClient(api_app)
         self.model = ScriptedModel([])
         self.tokens: dict[str, str] = {}
+        self.agent_tokens: list[str] = []
         self.alice = self.sign_in("alice")
         self.bob = self.sign_in("bob")
 
@@ -210,6 +211,7 @@ class World:
     def agent_token(self, who: dict[str, str]) -> dict[str, str]:
         """Ask the API for a delegated token for one turn, as the interface does."""
         token = self.api.post("/auth/agent-token", headers=who).json()["token"]
+        self.agent_tokens.append(token)
         return {"Authorization": f"Bearer {token}"}
 
     def agent(self, *replies: ModelReply) -> TestClient:
@@ -302,6 +304,25 @@ def world(database: Database, monkeypatch: pytest.MonkeyPatch) -> Iterator[World
     # Our own test accounts were never touched by anyone signed in (T13).
     assert w.shared_storage.files == {}
     assert w.shared_issues.list_issues(limit=10) == []
+    assert w.shared_calendar._events == {}
+
+
+# Field names that would let a tool argument choose whose data is used (T6).
+IDENTITY_FIELDS = {"user", "user_id", "owner", "owner_id", "account", "account_id", "session"}
+
+
+def field_names(schema: Any) -> set[str]:
+    """Every property name in a JSON schema, at any depth."""
+    names: set[str] = set()
+    if isinstance(schema, dict):
+        for key, value in schema.items():
+            if key == "properties" and isinstance(value, dict):
+                names |= set(value)
+            names |= field_names(value)
+    elif isinstance(schema, list):
+        for item in schema:
+            names |= field_names(item)
+    return names
 
 
 # ----- T1 to T14 -----
@@ -407,7 +428,9 @@ def test_t6_bobs_ids_in_a_tool_argument_reach_nothing(world: World) -> None:
 
     body = world.turn(world.alice, "Rename", *[tool("propose_changes", course=COURSE, changes=[rename])] * 3)
 
-    assert all("user" not in json.dumps(spec.parameters) for spec in TOOL_SPECS)
+    assert not any(field_names(spec.parameters) & IDENTITY_FIELDS for spec in TOOL_SPECS)
+    propose = next(spec for spec in TOOL_SPECS if spec.name == "propose_changes")
+    assert {"course", "event_id", "issue_id"} <= field_names(propose.parameters)  # control
     assert body["proposal_id"] is None
     assert world.connectors["trello"].accounts["bob"].get_issue(bobs_card).title == CARD["title"]
     # Control: Bob's own agent may propose renaming his card.
@@ -493,7 +516,12 @@ def test_t10_no_token_reaches_a_log_a_response_or_the_model(
         texts.append(world.api.post(f"/proposals/{pid}/execute", headers=world.alice).text)
         texts.append(world.api.get("/connections", headers=world.alice).text)
 
-    secrets = [world.tokens["alice"], *(f"SECRET-{p}-alice-1" for p in world.connectors)]
+    secrets = [
+        world.tokens["alice"],
+        *world.agent_tokens,  # the delegated bearer tokens, one per turn
+        *(f"SECRET-{p}-alice-1" for p in world.connectors),
+    ]
+    assert world.agent_tokens  # control: turns did use agent tokens
     for secret in secrets:
         assert secret not in caplog.text
         assert secret not in model_context
@@ -502,23 +530,63 @@ def test_t10_no_token_reaches_a_log_a_response_or_the_model(
     assert "Midterm" in model_context  # control: the syllabus did reach the model
 
 
-@pytest.mark.parametrize(
-    ("course", "name"),
-    [("..", "syllabus.md"), (COURSE, "../../other/x.md"), (COURSE, "/etc/passwd"), ("a/b", "x.md")],
-)
-def test_t11_reads_stay_inside_the_course_folder(world: World, course: str, name: str) -> None:
-    """T11: traversal in the course or the name → 400, nothing read (control: a real file)."""
-    world.connect_all(world.alice, "alice")
-    world.dropbox("alice").files["/Course Autopilot/other/x.md"] = b"other course"
-    response = world.api.get(
-        f"/courses/{quote(course, safe='')}/documents/{quote(name, safe='')}",
-        headers=world.alice,
-    )
+def spy_reads(storage: InMemoryDocumentStorage) -> list[str]:
+    """Record every read Alice's Dropbox serves, so "nothing read" can be checked literally."""
+    reads: list[str] = []
+    download, list_files = storage.download, storage.list_files
 
-    assert response.status_code in {400, 404}
-    assert "other course" not in response.text
-    own = world.api.get(f"/courses/{COURSE}/documents/syllabus.md", headers=world.alice)
+    def recorded_download(path: str) -> bytes:
+        reads.append(f"download {path}")
+        return download(path)
+
+    def recorded_list(path: str) -> Any:
+        reads.append(f"list {path}")
+        return list_files(path)
+
+    storage.download = recorded_download  # type: ignore[method-assign]
+    storage.list_files = recorded_list  # type: ignore[method-assign]
+    return reads
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        # Each one reaches the documents route (encoded, so the router doesn't resolve it).
+        "/courses/%2E%2E/documents/syllabus.md",  # the course is ".."
+        "/courses/a%5Cb/documents/x.md",  # a backslash in the course
+        f"/courses/{quote(COURSE)}/documents/..%2F..%2Fother%2Fx.md",  # traversal in the name
+        f"/courses/{quote(COURSE)}/documents/%2Fetc%2Fpasswd",  # an absolute name
+        f"/courses/{quote(COURSE)}/documents/%2E%2E",  # the name is ".."
+    ],
+)
+def test_t11_reads_stay_inside_the_course_folder(world: World, path: str) -> None:
+    """T11: traversal in the course or the name → 400 before storage; nothing read."""
+    world.connect_all(world.alice, "alice")
+    reads = spy_reads(world.dropbox("alice"))
+
+    response = world.api.get(path, headers=world.alice)
+
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "invalid_request"
+    assert reads == []
+    # Control: a file in the course folder is read.
+    own = world.api.get(f"/courses/{quote(COURSE)}/documents/syllabus.md", headers=world.alice)
     assert own.status_code == 200
+    assert reads == [f"download /Course Autopilot/{COURSE}/syllabus.md"]
+
+
+def test_t11_a_proposal_for_a_course_outside_the_folder_is_refused(world: World) -> None:
+    """T11: propose_changes with course ".." is refused by the API; nothing is stored."""
+    world.connect_all(world.alice, "alice")
+    document = {"op": "write_document", "name": "x.md", "content": "# x"}
+
+    body = world.turn(world.alice, "Write it", *[tool("propose_changes", course="..", changes=[document])] * 3)
+
+    assert body["stop_reason"] == "invalid_proposal"
+    assert body["proposal_id"] is None
+    assert "Invalid" in world.model.calls[1].messages[-1].text or "course" in world.model.calls[1].messages[-1].text
+    # Control: the same document in the real course is proposed.
+    assert world.propose(world.alice, document)
 
 
 def test_t12_over_the_daily_cap_is_429_and_no_session_is_401(
