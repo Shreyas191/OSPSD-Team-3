@@ -465,7 +465,8 @@ def test_one_course_in_any_case_is_listed_once(v: Verticals, http: TestClient) -
 
 
 def test_records_in_two_cases_without_a_folder_are_one_course(
-    v: Verticals, http: TestClient,
+    v: Verticals,
+    http: TestClient,
 ) -> None:
     """Without a folder, records under two spellings are still one course, counted together."""
     run_proposal(http, {**EVENT, "course": "cs-gy 6083"}, {**ISSUE, "course": "CS-GY 6083"})
