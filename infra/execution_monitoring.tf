@@ -71,9 +71,12 @@ resource "google_monitoring_alert_policy" "execution_uncertain" {
         "metric.type = \"logging.googleapis.com/user/${google_logging_metric.proposal_executions_uncertain.name}\"",
       ])
       # One is enough: each uncertain change is a student who has to check their account.
+      # Google requires a non-zero duration with evaluation_missing_data (an apply with "0s"
+      # was refused). One uncertain run keeps the 300 s sum above 0 for 5 minutes, so it
+      # still opens the alert, about a minute after its log line.
       comparison      = "COMPARISON_GT"
       threshold_value = 0
-      duration        = "0s"
+      duration        = "60s"
 
       aggregations {
         alignment_period     = "300s"
