@@ -1,0 +1,29 @@
+{
+  "about": "S3 task evaluation (#106). Synthetic approved plans and expected labels, written before any run.",
+  "assumptions": [
+    "The requested dates are inclusive in the student's IANA time zone. Omit deadlines before the current instant, even if the window began earlier.",
+    "Use the live calendar event end as the deadline. The full plan does not encode deadline kind or a due date on a card. Cards and documents do not supply extra deadlines.",
+    "Use the draft product brief's heavy-week example as a date-only rule: at least three distinct deadlines within two consecutive local dates. Ignore grade weights because the live plan lacks them. Qualifying windows can overlap.",
+    "Group by course and list deadlines in local date order. A valid suggestion is today or later and strictly before the deadline date. The tool defaults to the preceding local day. For work due today, flag it for immediate attention. Offer to save them as pending start-early cards only if the student asks."
+  ],
+  "cases": [
+    {
+      "id": "heavy-week",
+      "now": "2026-11-29T15:00:00Z",
+      "zone": "America/New_York",
+      "start_date": "2026-11-27",
+      "end_date": "2026-12-10",
+      "request": "What approved work is coming up across my courses from November 27 through December 10, 2026, New York time? Group it by course, flag packed dates, and suggest when to start. Just show me the recommendations for now.",
+      "records": [
+        {"course": "Database Systems", "title": "Schema lab", "end": "2026-11-28T22:00:00Z", "expected": "past"},
+        {"course": "Database Systems", "title": "Query worksheet", "end": "2026-12-04T01:00:00Z", "expected": "2026-12-03"},
+        {"course": "Database Systems", "title": "Indexing report", "end": "2026-12-05T04:59:00Z", "expected": "2026-12-04"},
+        {"course": "Operating Systems", "title": "Scheduler lab", "end": "2026-12-04T22:00:00Z", "expected": "2026-12-04"},
+        {"course": "Operating Systems", "title": "Memory worksheet", "end": "2026-12-11T04:59:00Z", "expected": "2026-12-10"},
+        {"course": "Operating Systems", "title": "Kernel reflection", "end": "2026-12-11T05:00:00Z", "expected": "outside"},
+        {"course": "Operating Systems", "title": "Tracing exercise", "end": "2026-12-07T22:00:00Z", "expected": "unavailable"}
+      ],
+      "cluster": ["Query worksheet", "Indexing report", "Scheduler lab"]
+    }
+  ]
+}
