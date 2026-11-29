@@ -54,6 +54,7 @@ against these criteria before marking the case passed.
 See the [raw run evidence](evidence/hw3-s3-evaluation.json). The scripted control passed
 all structured checks through both apps. It used a fixed reply to exercise the harness.
 
-The real-model evaluation is pending. The attempt was blocked before a model call
-because the environment had no `GEMINI_API_KEY`. The configured default is
-`gemini-3.5-flash-lite`. No student feedback was collected, so the rating remains pending.
+The real-model case returned in 11.2 seconds using `gemini-3.5-flash-lite` (prompt version
+`340423c9`), with two calls and 3,708 tokens. Structured checks passed. The reply met
+the first four rubric checks for grouping, filtering, clustering, coverage notice and start
+dates. No student feedback was collected, so the rating remains pending.
