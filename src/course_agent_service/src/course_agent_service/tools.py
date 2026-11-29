@@ -8,7 +8,8 @@ same descriptions.
 - ``list_course_documents(course)``: files in the course folder. No folder: 404.
 - ``read_document(course, name)``: text capped at 20,000 characters, between document
   markers. Outside the folder: 400; too large: 413; unreadable: 422; missing: 404.
-- ``get_course_plan(course)``: the live events, cards and documents we created, with IDs.
+- ``get_course_plan(course)``: the live events, cards and documents we created, with IDs,
+  or upcoming deadlines for a date window.
 - ``propose_changes(course, time_zone, changes)``: stores a **pending** proposal and returns
   its ID; nothing changes. Invalid changes, or a target this account didn't create: the API's
   reason.
@@ -26,8 +27,9 @@ from the request's identity, so a model can't act as someone else (threat T2).
 """
 
 import json
+from collections import Counter
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import TYPE_CHECKING, Annotated, Any, Literal, Self
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -90,6 +92,61 @@ class CourseArgs(_Args):
     """One course."""
 
     course: Course
+
+
+class PlanArgs(_Args):
+    """One course, optionally narrowed to an inclusive local date window."""
+
+    course: Course | None = None
+    start_date: date | None = None
+    end_date: date | None = None
+    time_zone: TimeZone | None = None
+
+    @model_validator(mode="after")
+    def _complete_window(self) -> Self:
+        if (self.start_date, self.end_date, self.time_zone) == (None, None, None):
+            if self.course is None:
+                msg = "course is required for the full plan"
+                raise ValueError(msg)
+            return self
+        if self.start_date is None or self.end_date is None or self.time_zone is None:
+            msg = "start_date, end_date and time_zone are required together"
+            raise ValueError(msg)
+        if self.start_date > self.end_date:
+            msg = "start_date must be on or before end_date"
+            raise ValueError(msg)
+        return self
+
+
+def _utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _deadline_time(value: str | None) -> datetime | None:
+    if value is None:
+        return None
+    try:
+        due = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    return due if due.utcoffset() is not None else None
+
+
+def _clusters(counts: Counter[date]) -> list[dict[str, str | int]]:
+    clusters: list[dict[str, str | int]] = []
+    for day in sorted(counts):
+        following = day + timedelta(days=1) if day < date.max else day
+        following_count = counts[following] if following != day else 0
+        count = counts[day] + following_count
+        if count >= 3:  # noqa: PLR2004 (S3 cluster threshold)
+            clusters.append(
+                {
+                    "start_date": day.isoformat(),
+                    "end_date": (following if following_count else day).isoformat(),
+                    "deadlines": count,
+                },
+            )
+    return clusters
 
 
 class DocumentArgs(_Args):
@@ -242,8 +299,19 @@ TOOL_SPECS: tuple[ToolSpec, ...] = (
     ToolSpec(
         "get_course_plan",
         "List the events, cards and documents Course Autopilot already created for a course, "
-        "with their IDs. Use it before changing or removing anything.",
-        {"type": "object", "properties": {"course": _COURSE}, "required": ["course"]},
+        "with their IDs. Use the full plan before changing or removing anything. For an upcoming "
+        "work summary, pass start_date, end_date and time_zone together to get only live, "
+        "upcoming deadlines within the inclusive local date range. Omit course in this mode "
+        "to summarize all courses.",
+        {
+            "type": "object",
+            "properties": {
+                "course": _COURSE,
+                "start_date": {"type": "string", "description": "First local date, YYYY-MM-DD"},
+                "end_date": {"type": "string", "description": "Last local date, YYYY-MM-DD"},
+                "time_zone": {"type": "string", "description": "IANA zone, e.g. America/New_York"},
+            },
+        },
     ),
     ToolSpec(
         "propose_changes",
@@ -342,10 +410,7 @@ class Toolbox:
                 lambda a: self._ok(self._api.list_course_documents(a.course)),
             ),
             "read_document": (DocumentArgs, self._read_document),
-            "get_course_plan": (
-                CourseArgs,
-                lambda a: self._ok(self._api.get_course_plan(a.course)),
-            ),
+            "get_course_plan": (PlanArgs, self._get_course_plan),
             "propose_changes": (ProposeArgs, self._propose),
         }
 
@@ -373,6 +438,65 @@ class Toolbox:
         header = {k: body[k] for k in ("course", "name", "characters", "truncated")}
         text = f"{_json(header)}\n{DOCUMENT_START}\n{body['text']}\n{DOCUMENT_END}"
         return ToolResult(text, "ok")
+
+    def _get_course_plan(self, args: PlanArgs) -> ToolResult:
+        if args.start_date is None or args.end_date is None or args.time_zone is None:
+            assert args.course is not None  # validated by PlanArgs
+            return self._ok(self._api.get_course_plan(args.course))
+
+        zone = ZoneInfo(args.time_zone)
+        now = _utc_now()
+        today = now.astimezone(zone).date()
+        courses = (
+            [args.course]
+            if args.course is not None
+            else [row["course"] for row in self._api.list_courses() if row["events"]]
+        )
+        groups = []
+        counts: Counter[date] = Counter()
+        for course in courses:
+            plan = self._api.get_course_plan(course)
+            deadlines = []
+            unavailable_events = 0
+            for item in plan["items"]:
+                # Cards mirror the calendar deadline and carry no due time of their own.
+                if item["kind"] != "event":
+                    continue
+                due = _deadline_time(item.get("end")) if item["available"] else None
+                if due is None:
+                    unavailable_events += 1
+                    continue
+                local_due = due.astimezone(zone)
+                day = local_due.date()
+                if due >= now and args.start_date <= day <= args.end_date:
+                    counts[day] += 1
+                    start = (day - timedelta(days=1)).isoformat() if day > today else None
+                    deadlines.append(
+                        (
+                            due,
+                            {
+                                "title": item["title"],
+                                "due": local_due.isoformat(),
+                                "suggested_start": start,
+                            },
+                        ),
+                    )
+            deadlines.sort(key=lambda entry: entry[0])
+            groups.append(
+                {
+                    "course": plan["course"],
+                    "deadlines": [deadline for _, deadline in deadlines],
+                    "unavailable_events": unavailable_events,
+                },
+            )
+        return self._ok(
+            {
+                "today": today.isoformat(),
+                "time_zone": args.time_zone,
+                "courses": groups,
+                "clusters": _clusters(counts),
+            },
+        )
 
     def _propose(self, args: ProposeArgs) -> ToolResult:
         changes = args.to_api()
