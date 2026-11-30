@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block title %}Getting started · Course Autopilot{% endblock %}
+{% block content %}
+<h1>Getting started</h1>
+<p>Course Autopilot reads a course's syllabus and proposes a plan: each deadline as an event in
+your Google Calendar, a card for it on your Trello board, and a short course summary in your
+Dropbox. Nothing is added until you have reviewed and approved each change. Setting up your
+first course takes about 15 minutes.</p>
+
+<h2 id="before">Before you start</h2>
+<ul>
+  <li><strong>A Google account.</strong> If Google blocks your school account (for example
+  an <code>@nyu.edu</code> account, whose settings may not allow new apps), use a personal Google
+  account instead.</li>
+  <li><strong>A Dropbox account</strong>, free or paid.</li>
+  <li><strong>A Trello account with a board that has at least one list</strong>, for example a
+  board "Fall 2026" with a list "To do". Course Autopilot adds cards to the list you choose.</li>
+  <li><strong>The course's syllabus</strong> as a PDF with selectable text, a Markdown file
+  (<code>.md</code>) or a plain-text file (<code>.txt</code>). A scanned PDF (a picture of the
+  pages) can't be read.</li>
+</ul>
+<p><strong>During launch week, sign-in is limited to people the team has added as testers.</strong>
+If Google says "Access blocked" or that the app is being tested, you aren't on the list yet:
+ask Team 3 (Course Autopilot) on the course Slack to add your Google account. If you are on the list,
+Google says it "hasn't verified this app": choose <strong>Continue</strong>. The app is new,
+and it asks only for what that screen lists.</p>
+
+<h2 id="sign-in">1. Sign in</h2>
+<p>On the <a href="/">start page</a>, choose <strong>Sign in with Google</strong> and pick your
+account. You come back to <strong>Your courses</strong>, which says to connect your accounts.</p>
+
+<h2 id="connect">2. Connect Dropbox, Google Calendar and Trello</h2>
+<p>Choose <strong>Connect your accounts</strong> (or <strong>Connections</strong> at the top of
+any page). For each account, choose <strong>Connect</strong>, sign in to it if asked, and allow
+access. Each one brings you back here.</p>
+<ul>
+  <li><strong>Dropbox</strong> gives Course Autopilot one folder of its own in your Dropbox
+  (under <strong>Apps</strong>). It can't see anything else in your Dropbox.</li>
+  <li><strong>Google Calendar</strong> asks to see and edit events. Deadlines go to your main
+  calendar.</li>
+  <li><strong>Trello</strong> then shows <strong>Choose a Trello list</strong>: pick the list
+  the cards should go to and choose <strong>Use this list</strong>. Trello asks you to connect
+  again after 30 days.</li>
+</ul>
+<p>When all three say <strong>Connected</strong>, go back to your courses.</p>
+
+<h2 id="syllabus">3. Put the syllabus in Dropbox</h2>
+<ol>
+  <li>In Dropbox, open <strong>Apps</strong>, then the folder Dropbox made for Course Autopilot
+  when you connected it.</li>
+  <li>In it, make a folder named <strong>Course Autopilot</strong>, and inside that one, a
+  folder named after the course, for example <strong>CS-GY 6083</strong>.</li>
+  <li>Put the syllabus in the course's folder. Other course documents (a schedule, assignment
+  sheets) can go there too.</li>
+</ol>
+<p>Reload <strong>Your courses</strong>: the course is listed, with no deadlines yet.</p>
+
+<h2 id="ask">4. Ask the assistant</h2>
+<p>Choose <strong>Ask the assistant</strong> and type what you want, for example
+"Set up CS-GY 6083 from its syllabus.", then <strong>Send</strong>. The assistant reads the
+course's documents. A reply can take up to a minute.</p>
+<ul>
+  <li>If a date is unclear ("Week 7", "before Thanksgiving") or it doesn't know your time zone,
+  it asks one short question. Answer it in the same conversation.</li>
+  <li>When it has a plan, its reply says the changes are ready, with a link:
+  <strong>Review the proposed changes</strong>.</li>
+</ul>
+
+<h2 id="review">5. Review and approve</h2>
+<p>The page lists every change exactly as it will be made: each event with its date and time,
+each card's title, and the full text of the course summary. Nothing has changed yet.</p>
+<ul>
+  <li>Uncheck any change you don't want. If you uncheck some, you review the rest once more
+  before anything happens.</li>
+  <li>Choose <strong>Approve and make these changes</strong>. It can take a minute.</li>
+  <li>Or choose <strong>Reject all of them</strong>: nothing is changed.</li>
+</ul>
+
+<h2 id="result">6. Check the result</h2>
+<p>Each change then says <strong>Done</strong>, <strong>Failed</strong> or
+<strong>Not sure it happened</strong>. When all are done, you'll find the deadlines in Google
+Calendar, the cards on your Trello list, and <strong>course plan.md</strong> in the course's
+Dropbox folder. The course in <strong>Your courses</strong> now shows how many deadlines, tasks
+and documents were added.</p>
+
+<h2 id="problems">If something goes wrong</h2>
+<dl>
+  <dt>Some changes say Failed</dt>
+  <dd>The page says why, for example that Trello couldn't be reached. Changes marked Done stay.
+  Choose <strong>Try the changes that weren't made again</strong>: only the ones that weren't
+  made run again, so nothing is added twice.</dd>
+
+  <dt>A change says Not sure it happened</dt>
+  <dd>Its account didn't confirm the change, so it isn't retried by itself. Check your calendar
+  or board. If it isn't there, choose <strong>It didn't happen</strong>, and the next run makes
+  it. If it is there, choose <strong>It happened</strong> and give the event's or card's ID. If
+  you can't find the ID, delete that event or card yourself, then choose
+  <strong>It didn't happen</strong>: the next run makes it once, and Course Autopilot can then
+  update or remove it later.</dd>
+
+  <dt>The page says the changes are being made, for a long time</dt>
+  <dd>Reload it. If it still says so after a few minutes, the run stopped: choose
+  <strong>Run them again</strong>. Changes already made aren't repeated.</dd>
+
+  <dt>"The assistant is busy right now"</dt>
+  <dd>Too many people are asking at once. Try again in a minute.</dd>
+
+  <dt>"You've reached today's limit for the assistant"</dt>
+  <dd>Each person can ask about 25 model questions a day, enough for about three course
+  setups. It resets at midnight Pacific time (3 a.m. Eastern). Your courses, approvals and
+  changes still work.</dd>
+
+  <dt>An account says Needs reconnecting</dt>
+  <dd>It no longer accepts Course Autopilot's access, for example after 30 days for Trello, or
+  after you removed the app in that account's settings. Choose <strong>Reconnect</strong>.</dd>
+
+  <dt>The assistant can't read the syllabus</dt>
+  <dd>Use a PDF with selectable text, or save the syllabus as <code>.md</code> or
+  <code>.txt</code>, and put it in the course's folder.</dd>
+</dl>
+
+<h2 id="data">What happens to your data</h2>
+<ul>
+  <li>The assistant only <strong>proposes</strong> changes. It can't approve them or change
+  anything itself; only your approval on the review page does.</li>
+  <li>To read a syllabus, its text is sent to Google's Gemini model. We use Gemini's free tier,
+  on which Google may use what it receives to improve its products, so don't put anything in
+  the course folder that you wouldn't want shared that way.</li>
+  <li>The assistant helps only with your own courses' planning; see
+  <a href="https://github.com/Shreyas191/OSPSD-Team-3/blob/hw2/docs/acceptable-use.md">what it
+  does and declines</a>.</li>
+  <li>To stop, open <strong>Connections</strong> and choose <strong>Disconnect</strong> for each
+  account. Events, cards and documents already added stay in your accounts.</li>
+</ul>
+
+<p><a href="/">Back to Course Autopilot</a></p>
+{% endblock %}

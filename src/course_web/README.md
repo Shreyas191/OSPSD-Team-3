@@ -6,7 +6,9 @@ provider or database; pages get their data from the agent and API services over 
 
 Deployed as `course-web-<env>` by OpenTofu (`infra/web.tf`) and the pipeline
 (`scripts/deploy_web.sh`). So far it has the start page, Google sign-in and sign-out, and the
-signed-in course list (#95, first slice). Until the person's Dropbox is connected and usable,
+signed-in course list (#95, first slice). `/getting-started` (#107), linked from every page's
+footer, takes a new user from sign-in to a finished first course (S1) and says what to do when
+a step fails. Until the person's Dropbox is connected and usable,
 the signed-in page says what to connect and links to `/connections`, where the person
 connects, reconnects or disconnects Dropbox, Google Calendar and Trello, and chooses the
 Trello list their cards go to.
