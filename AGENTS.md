@@ -10,14 +10,20 @@ Guide for contributors (people and coding agents) working in this repository. Re
 |------|------|----------------------|
 | `src/cloud_storage_client_api/` | The contract: abstract `Client` and `File` classes and the `get_client()` factory | No |
 | `src/dropbox_client_impl/` | `DropboxClient` (implements `Client`), `DropboxFile` (implements `File`), Dropbox error translation in `errors.py`, OAuth in `auth.py`, `register()` that binds `get_client()` to Dropbox | **Yes, the only package that does** |
-| `src/cloud_storage_service/` | FastAPI app exposing `Client` operations over HTTP: wiring in `app.py`, routes in `routes.py`, bodies in `models.py`, error format in `errors.py` | No |
+| `src/cloud_storage_service/` | The API service. HW2: `Client` operations over HTTP (wiring in `app.py`, routes in `routes.py`, bodies in `models.py`, error format in `errors.py`). HW3: Course Autopilot's API (sign-in, connections, courses, proposals and their execution); it is the only service that writes to a provider | Only through `dropbox_client_impl` (`app.py`, `connectors.py`) |
+| `src/course_agent_service/` | The agent service: the model loop and its tools. It reads and proposes through the API service, never writes to a provider | No |
+| `src/course_web/` | The interface: server-rendered pages that call only the agent and API services | No |
+| `src/course_autopilot_store/` | Course Autopilot's tables, migrations and database access | No |
 | `tests/integration/` | Tests against the real Dropbox API (skip without credentials) | Yes |
 | `main.py` | Entry point: starts the HTTP service | No |
 | `tests/e2e/` | Starts `main.py` as a separate process | Yes |
 | `src/*/tests/` | Fast unit tests for each package (Dropbox SDK mocked) | Mocked only |
+| `infra/`, `scripts/` | OpenTofu for Cloud Run, monitoring and secrets; deploy, smoke-check, evaluation and drill scripts | Its secrets and the deploy's Dropbox check |
 | `docs/` | MkDocs site: [testing](docs/testing.md), [component layout](docs/component.md), [CI setup](docs/circleci-setup.md), [workflow](docs/workflow.md) | — |
 
 A request flows: HTTP route (`cloud_storage_service`) → `Client` method (contract) → `DropboxClient` → Dropbox SDK → Dropbox, and the response comes back as a `File`, then a JSON response model.
+
+In Course Autopilot (HW3), a student's request flows: interface (`course_web`) → agent service (`course_agent_service`), which reads and proposes through the API service → the student approves on the interface → API service (`cloud_storage_service`) runs the approved changes against the student's own Dropbox, Trello and Google Calendar through each vertical's shared contract. [DESIGN.md](DESIGN.md) traces it in full.
 
 ## Architectural constraints
 
@@ -25,7 +31,12 @@ These are boundaries reviewers will check. Don't break them without discussing i
 
 1. **Dropbox types stay inside `dropbox_client_impl`.** The contract and service packages must never import `dropbox`. Wrap SDK metadata in `DropboxFile` before returning it.
 2. **Translate provider errors at the boundary.** `DropboxClient` turns Dropbox errors into the built-in exceptions documented on the `Client` method (`FileNotFoundError`, `FileExistsError`, `ValueError`). The service maps those to HTTP status codes. Never let an `ApiError` decide the HTTP response directly.
-3. **Code depends on the contract, not the implementation.** Use `cloud_storage_client_api.get_client()`; importing `dropbox_client_impl` registers the Dropbox implementation. In the service, `build_storage_client()` in `app.py` is the only place that names a provider; routes get the client through the `get_storage_client` dependency so tests can override it.
+3. **Code depends on the contract, not the implementation.** Use `cloud_storage_client_api.get_client()`; importing `dropbox_client_impl` registers the Dropbox implementation. Each HW3 vertical is used through its shared contract (`cloud_storage_api`, Team 4's `issue_tracker_contract`, Team 5's `calendar_contract`). In the service, only three modules name an implementation:
+   - `build_storage_client()` in `app.py`: the service's own Dropbox;
+   - `verticals.py`: the issue tracker and calendar of the service's shared test accounts, chosen by `ISSUE_TRACKER_IMPL` and `CALENDAR_IMPL`;
+   - `connectors.py`: each signed-in user's own Dropbox, Trello and Google Calendar.
+
+   Routes get clients through dependencies (`get_storage_client`, `get_document_storage`, `get_issue_tracker`, `get_calendar`, and the per-user `UserStorage`, `UserIssues` and `UserCalendar`) so tests can override them.
 4. **Credentials come only from `dropbox_client_impl.auth`.** No other module reads tokens or environment variables for Dropbox.
 5. **Keep the public contract stable.** Changing a `Client` method signature or an HTTP request/response shape is a contract change: open an issue, agree on it as a team, and update docs and tests in the same PR.
 6. **Only add what's needed now.** No speculative abstractions, retries, or features beyond the current level of the spec.
