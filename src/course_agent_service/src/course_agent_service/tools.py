@@ -377,8 +377,9 @@ def cut_documents(messages: Iterable[Message]) -> list[CutDocument]:
     for message in messages:
         if message.role != "tool" or message.name != "read_document":
             continue
+        first_line, _, content = message.text.partition("\n")
         try:
-            header = json.loads(message.text.partition("\n")[0])
+            header = json.loads(first_line)
         except ValueError:
             continue
         if not isinstance(header, dict) or "truncated" not in header:
@@ -389,7 +390,7 @@ def cut_documents(messages: Iterable[Message]) -> list[CutDocument]:
                 str(header["course"]),
                 str(header["name"]),
                 int(header["characters"]),
-                int(header.get("characters_read", 0)),
+                len(content) - len(f"{DOCUMENT_START}\n\n{DOCUMENT_END}"),
             )
             if header["truncated"]
             else None
@@ -440,7 +441,6 @@ class Toolbox:
     def _read_document(self, args: DocumentArgs) -> ToolResult:
         body = self._api.read_document(args.course, args.name)
         header = {k: body[k] for k in ("course", "name", "characters", "truncated")}
-        header["characters_read"] = len(body["text"])
         text = f"{_json(header)}\n{DOCUMENT_START}\n{body['text']}\n{DOCUMENT_END}"
         return ToolResult(text, "ok")
 

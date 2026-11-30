@@ -1229,3 +1229,13 @@ def test_a_refused_read_isnt_a_cut_document(api: FakeApi) -> None:
     )
 
     assert result.reply == "I can't find it."
+
+
+def test_the_header_the_model_sees_is_unchanged(api: FakeApi) -> None:
+    """How much was read is worked out from the text, so older conversations work too."""
+    _cut(api)
+
+    result = toolbox(api).run(READ)
+
+    header = json.loads(result.text.partition("\n")[0])
+    assert set(header) == {"course", "name", "characters", "truncated"}
