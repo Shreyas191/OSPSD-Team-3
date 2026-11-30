@@ -389,3 +389,165 @@ def test_an_update_shows_which_record_it_changes(fake_api: FakeApi, browser: Tes
 
     assert "Changes the one with ID evt-7" in page
     assert "Removes the one with ID card-9" in page
+
+
+# ----- Review of #131 (second round): a decided proposal can't be approved or copied again -----
+
+CONVERSATION = "0b0e4e8e-5c38-4f4c-9d0e-3f1e1c3b9a10"
+
+
+def _pending(fake_api: FakeApi) -> list[str]:
+    return [pid for pid, p in fake_api.proposals.items() if p["status"] == "pending"]
+
+
+def test_resubmitting_the_form_after_keeping_some_changes_makes_no_copy(
+    fake_api: FakeApi,
+    browser: TestClient,
+) -> None:
+    """Back, then the same form again: the original is rejected now, so nothing new is made."""
+    proposal_id, first = _untick_card(fake_api, browser)
+    [kept_id] = set(fake_api.proposals) - {proposal_id}
+
+    _, again = _untick_card_again(fake_api, browser, proposal_id)
+
+    assert first.headers["location"] == f"/proposals/{kept_id}?notice=kept"
+    assert again.status_code == 409
+    assert "This proposal has already been decided" in unescape(again.text)
+    assert set(fake_api.proposals) == {proposal_id, kept_id}  # no third proposal
+    assert _pending(fake_api) == [kept_id]
+
+
+def _untick_card_again(
+    fake_api: FakeApi,
+    browser: TestClient,
+    proposal_id: str,
+) -> tuple[str, Response]:
+    token = _signed_in(browser)
+    data = {"csrf_token": token, "changes_hash": changes_hash([EVENT, CARD]), "keep": ["0"]}
+    return proposal_id, browser.post(f"/proposals/{proposal_id}/approve", data=data)
+
+
+@pytest.mark.parametrize("status", ["approved", "rejected", "done", "failed", "executing"])
+def test_a_decided_proposal_isnt_approved_or_run_again(
+    fake_api: FakeApi,
+    browser: TestClient,
+    status: str,
+) -> None:
+    """Approving with every change kept is refused before the API's approve or execute."""
+    proposal_id = fake_api.add_proposal([EVENT, CARD], status=status)
+    token = _signed_in(browser)
+
+    response = browser.post(
+        f"/proposals/{proposal_id}/approve",
+        data={"csrf_token": token, "changes_hash": changes_hash([EVENT, CARD]), "keep": ["0", "1"]},
+    )
+
+    assert response.status_code == 409
+    assert _calls(fake_api, proposal_id) == ["GET /"]  # read it, then nothing else
+    assert fake_api.proposals[proposal_id]["status"] == status
+
+
+def test_if_another_tab_decided_it_first_the_copy_is_rejected(
+    fake_api: FakeApi,
+    browser: TestClient,
+) -> None:
+    """Both tabs read it pending; the other rejects it first, so this copy is rejected too."""
+    proposal_id = fake_api.add_proposal([EVENT, CARD])
+
+    def other_tab() -> None:
+        fake_api.proposals[proposal_id]["status"] = "rejected"
+
+    fake_api.before[f"POST /proposals/{proposal_id}/reject"] = other_tab
+
+    _, response = _untick_card_again(fake_api, browser, proposal_id)
+    [copy_id] = set(fake_api.proposals) - {proposal_id}
+
+    assert response.headers["location"] == f"/proposals/{proposal_id}?notice=already_decided"
+    assert fake_api.proposals[copy_id]["status"] == "rejected"
+    assert _pending(fake_api) == []
+    assert NOTICES["already_decided"] in unescape(browser.get(response.headers["location"]).text)
+
+
+def test_if_the_copy_cant_be_rejected_the_page_says_approve_only_one(
+    fake_api: FakeApi,
+    browser: TestClient,
+) -> None:
+    """When the copy can't be rejected either, it's shown with a warning not to approve both."""
+    proposal_id = fake_api.add_proposal([EVENT, CARD])
+
+    def other_tab() -> None:
+        fake_api.proposals[proposal_id]["status"] = "rejected"
+        [copy] = set(fake_api.proposals) - {proposal_id}
+        fake_api.fail[f"POST /proposals/{copy}/reject"] = (503, "unavailable")
+
+    fake_api.before[f"POST /proposals/{proposal_id}/reject"] = other_tab
+
+    _, response = _untick_card_again(fake_api, browser, proposal_id)
+    [copy_id] = set(fake_api.proposals) - {proposal_id}
+
+    assert response.headers["location"] == f"/proposals/{copy_id}?notice=duplicate_open"
+    assert NOTICES["duplicate_open"] in unescape(browser.get(response.headers["location"]).text)
+
+
+def test_the_still_open_notice_says_not_to_approve_both() -> None:
+    """When the original really is still open, the notice says so and warns against both."""
+    assert "not both" in NOTICES["kept_old_open"]
+
+
+@pytest.mark.parametrize("keep", ["\u00b2", "\u0663", "1\u00b2"])
+def test_digits_that_arent_ascii_are_our_error_page(
+    fake_api: FakeApi,
+    browser: TestClient,
+    keep: str,
+) -> None:
+    """Digits like ² and Arabic-Indic ٣ pass str.isdigit() but aren't indexes: a 400 page."""
+    proposal_id = fake_api.add_proposal([EVENT, CARD])
+    token = _signed_in(browser)
+
+    response = browser.post(
+        f"/proposals/{proposal_id}/approve",
+        data={"csrf_token": token, "changes_hash": changes_hash([EVENT, CARD]), "keep": [keep]},
+    )
+
+    assert response.status_code == 400
+    assert response.headers["content-type"].startswith("text/html")
+    assert fake_api.proposals[proposal_id]["status"] == "pending"
+
+
+@pytest.mark.parametrize(
+    ("status", "step", "data"),
+    [
+        ("pending", "reject", {}),
+        ("approved", "execute", {}),
+        ("failed", "changes/0/resolve", {"happened": "no"}),
+    ],
+)
+def test_every_step_keeps_the_conversation(
+    fake_api: FakeApi,
+    browser: TestClient,
+    status: str,
+    step: str,
+    data: dict[str, str],
+) -> None:
+    """Reject, run and settle return to the page that links back to the conversation."""
+    proposal_id = fake_api.add_proposal([EVENT], status=status)
+    if step.startswith("changes"):
+        fake_api.proposals[proposal_id]["outcomes"] = [
+            {"change_index": 0, "status": "uncertain", "detail": ""},
+        ]
+    token = _signed_in(browser)
+
+    response = browser.post(
+        f"/proposals/{proposal_id}/{step}",
+        data={"csrf_token": token, "conversation_id": CONVERSATION, **data},
+    )
+    page = browser.get(response.headers["location"]).text
+    dropped = browser.post(
+        f"/proposals/{proposal_id}/{step}",
+        data={"csrf_token": token, "conversation_id": "../evil", **data},
+    )
+
+    assert response.status_code == 303
+    assert f"conversation={CONVERSATION}" in response.headers["location"]
+    assert f'<a href="/chat/{CONVERSATION}">Back to the conversation</a>' in page
+    assert "evil" not in dropped.headers.get("location", "")

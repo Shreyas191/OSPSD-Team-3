@@ -684,7 +684,12 @@ NOTICES = {
     "none_kept": "You unchecked every change, so the proposal was rejected. Nothing was changed.",
     "settled": "Thanks. That change is recorded.",
     "kept_old_open": "Here are the changes you kept. Nothing has been approved yet. The "
-    "earlier proposal couldn't be rejected, so it's still open: approve only this one.",
+    "earlier proposal couldn't be rejected, so it's still open, with these changes and the ones "
+    "you unchecked. Approve only this one, not both.",
+    "duplicate_open": "Here are the changes you kept. Another proposal with the same changes "
+    "is also waiting, from another tab or window. Approve only one of them.",
+    "already_decided": "These changes were already handled from another tab or window, so "
+    "no second copy was kept. Nothing more was approved.",
     "running": "The changes are still being made. Wait a few minutes, reload this page, and "
     "run them again if it hasn't finished.",
 }
@@ -919,7 +924,8 @@ def approve(  # noqa: PLR0911 (each outcome of approving)
     if isinstance(session, Response):
         return session
     api, token = session
-    if not all(k.isdigit() for k in keep or []):
+    # ASCII digits only: "²".isdigit() is true, but int("²") fails.
+    if not all(k.isascii() and k.isdigit() for k in keep or []):
         return error_page(
             request,
             400,
@@ -928,7 +934,7 @@ def approve(  # noqa: PLR0911 (each outcome of approving)
             back=f"/proposals/{proposal_id}",
             back_label="Back to the proposal",
         )
-    conversation = conversation_id if _valid_id(conversation_id) else ""
+    conversation = _conversation(conversation_id)
     try:
         proposal = api.proposal(token, proposal_id)
         if proposal.changes_hash != changes_hash:
@@ -938,6 +944,17 @@ def approve(  # noqa: PLR0911 (each outcome of approving)
                 "These changes are different from the ones you reviewed",
                 "Nothing was approved. Go back, review the proposal again, and approve it.",
                 back=f"/proposals/{proposal_id}",
+                back_label="Back to the proposal",
+            )
+        if proposal.status != "pending":
+            # Already decided, for example by resubmitting this form with Back after keeping
+            # some changes: approving or replacing it again would make the changes twice.
+            return error_page(
+                request,
+                409,
+                "This proposal has already been decided",
+                "Nothing more was approved. Its page shows what happened to it.",
+                back=_proposal_url(proposal_id, conversation=conversation),
                 back_label="Back to the proposal",
             )
         kept = sorted({int(k) for k in keep or [] if int(k) < len(proposal.changes)})
@@ -950,12 +967,7 @@ def approve(  # noqa: PLR0911 (each outcome of approving)
         if len(kept) < len(proposal.changes):
             changes = [proposal.changes[i] for i in kept]
             new = api.create_proposal(token, changes, conversation or None)
-            notice = "kept"
-            try:
-                api.reject(token, proposal_id)
-            except BackendError:
-                notice = "kept_old_open"  # the new one exists: show it, and say so
-            return RedirectResponse(_proposal_url(new.id, notice, conversation), status_code=303)
+            return _replace(api, token, proposal_id, new.id, conversation)
         api.approve(token, proposal_id, changes_hash)
         api.execute(token, proposal_id)
     except BackendError as e:
@@ -963,8 +975,42 @@ def approve(  # noqa: PLR0911 (each outcome of approving)
     return RedirectResponse(_proposal_url(proposal_id, conversation=conversation), status_code=303)
 
 
+def _replace(api: Api, token: str, old_id: str, new_id: str, conversation: str) -> Response:
+    """Reject the proposal the kept changes came from, now that their new one exists.
+
+    If the reject fails, the old one is re-read: still pending means it really is still open,
+    so the new one says not to approve both. Not pending means another tab or window decided
+    it after this request read it, so the new one is a second copy: it is rejected too.
+    """
+    try:
+        api.reject(token, old_id)
+    except BackendError:
+        try:
+            still_open = api.proposal(token, old_id).status == "pending"
+        except BackendError:
+            still_open = True  # can't tell: assume the worst and say so
+        if still_open:
+            return RedirectResponse(_proposal_url(new_id, "kept_old_open", conversation), 303)
+        try:
+            api.reject(token, new_id)
+        except BackendError:
+            return RedirectResponse(_proposal_url(new_id, "duplicate_open", conversation), 303)
+        return RedirectResponse(_proposal_url(old_id, "already_decided", conversation), 303)
+    return RedirectResponse(_proposal_url(new_id, "kept", conversation), status_code=303)
+
+
+def _conversation(conversation_id: str) -> str:
+    """Return the conversation a proposal page came from, if it's a valid ID."""
+    return conversation_id if _valid_id(conversation_id) else ""
+
+
 @app.post("/proposals/{proposal_id}/reject", response_model=None)
-def reject(request: Request, proposal_id: str, _csrf: CheckedForm) -> Response:
+def reject(
+    request: Request,
+    proposal_id: str,
+    _csrf: CheckedForm,
+    conversation_id: Annotated[str, Form()] = "",
+) -> Response:
     """Reject the whole proposal: nothing is changed."""
     session = _proposal_session(request, proposal_id)
     if isinstance(session, Response):
@@ -974,7 +1020,8 @@ def reject(request: Request, proposal_id: str, _csrf: CheckedForm) -> Response:
         api.reject(token, proposal_id)
     except BackendError as e:
         return _proposal_error(request, e, proposal_id)
-    return RedirectResponse(f"/proposals/{proposal_id}", status_code=303)
+    url = _proposal_url(proposal_id, conversation=_conversation(conversation_id))
+    return RedirectResponse(url, status_code=303)
 
 
 def _still_running(api: Api, token: str, proposal_id: str) -> bool:
@@ -985,7 +1032,12 @@ def _still_running(api: Api, token: str, proposal_id: str) -> bool:
 
 
 @app.post("/proposals/{proposal_id}/execute", response_model=None)
-def execute(request: Request, proposal_id: str, _csrf: CheckedForm) -> Response:
+def execute(
+    request: Request,
+    proposal_id: str,
+    _csrf: CheckedForm,
+    conversation_id: Annotated[str, Form()] = "",
+) -> Response:
     """Make an approved proposal's changes, retry failed ones, or take over a stopped run.
 
     A proposal left ``executing`` by a run that stopped can run again once the API sees the run
@@ -995,23 +1047,26 @@ def execute(request: Request, proposal_id: str, _csrf: CheckedForm) -> Response:
     if isinstance(session, Response):
         return session
     api, token = session
+    conversation = _conversation(conversation_id)
     try:
         api.execute(token, proposal_id)
     except BackendError as e:
         if e.status == 409 and _still_running(api, token, proposal_id):  # noqa: PLR2004
-            return RedirectResponse(_proposal_url(proposal_id, "running"), status_code=303)
+            url = _proposal_url(proposal_id, "running", conversation)
+            return RedirectResponse(url, status_code=303)
         return _proposal_error(request, e, proposal_id)
-    return RedirectResponse(f"/proposals/{proposal_id}", status_code=303)
+    return RedirectResponse(_proposal_url(proposal_id, conversation=conversation), status_code=303)
 
 
 @app.post("/proposals/{proposal_id}/changes/{change_index}/resolve", response_model=None)
-def resolve(
+def resolve(  # noqa: PLR0913 (the change, the person's answer and the page)
     request: Request,
     proposal_id: str,
     change_index: int,
     _csrf: CheckedForm,
     happened: Annotated[str, Form()] = "",
     record_id: Annotated[str, Form()] = "",
+    conversation_id: Annotated[str, Form()] = "",
 ) -> Response:
     """Record what the person found when they checked an uncertain change."""
     session = _proposal_session(request, proposal_id)
@@ -1032,7 +1087,8 @@ def resolve(
         api.resolve(token, proposal_id, change_index, status, record_id.strip() or None)
     except BackendError as e:
         return _proposal_error(request, e, proposal_id)
-    return RedirectResponse(f"/proposals/{proposal_id}?notice=settled", status_code=303)
+    url = _proposal_url(proposal_id, "settled", _conversation(conversation_id))
+    return RedirectResponse(url, status_code=303)
 
 
 @app.get("/health")

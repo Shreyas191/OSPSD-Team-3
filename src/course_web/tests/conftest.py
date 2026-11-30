@@ -3,7 +3,7 @@
 import hashlib
 import json
 import uuid
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -61,6 +61,8 @@ class FakeApi:
     valid_tokens: set[str] = field(default_factory=lambda: {SESSION_TOKEN})
     down: bool = False
     fail: dict[str, tuple[int, str]] = field(default_factory=dict)
+    # Run once just before a route is answered: another tab or window acting first.
+    before: dict[str, Callable[[], None]] = field(default_factory=dict)
     # Each provider's state at the API; Trello needs a list chosen after connecting.
     connected: dict[str, str] = field(default_factory=dict)
     account: str = "student@example.com"  # the label a connected provider shows
@@ -82,6 +84,8 @@ class FakeApi:
         body = json.loads(request.content) if request.content else None
         route = f"{request.method} {request.url.path}"
         self.calls.append((request.method, request.url.path, token, body))
+        if route in self.before:
+            self.before.pop(route)()
         if self.down:
             msg = "connection refused"
             raise httpx.ConnectError(msg, request=request)
