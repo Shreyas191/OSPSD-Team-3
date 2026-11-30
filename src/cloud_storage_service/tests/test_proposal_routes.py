@@ -1029,3 +1029,39 @@ def test_settling_only_finishes_a_failed_proposal(
 
     with database.session() as session:
         assert session.scalars(select(Proposal.status)).one() == "executing"
+
+
+def test_settling_a_change_of_edited_content_is_refused(
+    v: Verticals,
+    database: Database,
+    http: TestClient,
+) -> None:
+    """T3 for settling too: content changed after approval can't be settled (control: unedited)."""
+    v.issues = IssuesWithLostReply()
+    proposal = propose(http, ISSUE)
+    approve(http, proposal)
+    assert statuses(execute(http, proposal)) == ["uncertain"]
+    with database.session() as session:
+        stored = session.get(Proposal, uuid.UUID(proposal["id"]))
+        assert stored is not None
+        original = stored.changes
+        # A bug or a direct database write changes the content, not the stored hash.
+        session.execute(
+            update(Proposal)
+            .where(Proposal.id == stored.id)
+            .values(changes=[{**original[0], "title": "[CS-GY 6083] Something else"}]),
+        )
+
+    edited = resolve(http, proposal, {"status": "failed"})
+
+    assert edited.status_code == 409
+    after = http.get(f"/proposals/{proposal['id']}", headers=ALICE).json()
+    assert statuses(after) == ["uncertain"]
+    # Control: with the approved content back, the same settle works.
+    with database.session() as session:
+        session.execute(
+            update(Proposal)
+            .where(Proposal.id == uuid.UUID(proposal["id"]))
+            .values(changes=original),
+        )
+    assert resolve(http, proposal, {"status": "failed"}).status_code == 200
