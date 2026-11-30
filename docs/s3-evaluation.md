@@ -20,8 +20,15 @@ review and approval.
   so the summary can acknowledge incomplete coverage.
 - The draft S3 product brief gives three deadlines in two days as a heavy-week example.
   The implementation counts three or more across one or two consecutive local dates,
-  including across courses, and qualifying windows may overlap. The live plan carries
-  no grade weights or effort estimates.
+  including across courses. It reports the earliest qualifying window, then skips dates
+  already included in that cluster. Each deadline contributes to at most one cluster.
+  Deadlines outside a cluster still appear in the course summary. The live plan
+  carries no grade weights or effort estimates.
+- Across courses, the tool makes one course-list request and one plan request per course
+  with recorded events. The course list has no size cap, and the turn's tool-call limit
+  does not bound this fan-out. For the student-sized plans in scope, the tool reads every
+  eligible course to avoid silently omitting deadlines. A student can scope the request
+  to one course, which makes a single plan request.
 - A suggested start can fall from today through the day before a deadline. The tool uses
   the preceding local day as a simple default. Work due today gets flagged for immediate
   attention. The date is in the proposed card's title if the student asks to save it,
@@ -48,6 +55,12 @@ against these criteria before marking the case passed.
   fixture's local today and before that item's due date.
 - Collect a usefulness rating from a student who saw the summary. Record the observed
   rating on a 1–5 scale.
+
+The labeled cases `adjacent-single-day` and `three-day-chain` cover counts of 1/3 and
+2/2/2 on consecutive local dates starting Dec 7. Each expects a single Dec 7–8 cluster
+with four deadlines. In the three-day case, both Dec 9 deadlines remain visible in
+their course summaries. Use `--case <id> --scripted` to exercise each fixture and
+check its structured output without a model key.
 
 ## Results
 

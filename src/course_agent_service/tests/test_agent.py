@@ -9,7 +9,7 @@ import asyncio
 import json
 from collections.abc import Callable, Iterator
 from datetime import datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import httpx
 import pytest
@@ -39,6 +39,9 @@ from course_agent_service.model import (
     Usage,
 )
 from course_agent_service.tools import DOCUMENT_END, DOCUMENT_START, TOOL_NAMES, TOOL_SPECS, Toolbox
+
+if TYPE_CHECKING:
+    from pydantic import BaseModel
 
 ALICE = {"x-dev-user": "alice"}
 COURSE = "CS-GY 6083"
@@ -303,12 +306,43 @@ def test_course_plan_clusters_span_courses(api: FakeApi, summary_clock: None) ->
     assert [group["course"] for group in body["courses"]] == [COURSE, other]
     assert body["clusters"] == [
         {"start_date": "2026-11-29", "end_date": "2026-11-30", "deadlines": 3},
-        {"start_date": "2026-11-30", "end_date": "2026-12-01", "deadlines": 3},
     ]
     assert api.paths() == [
         "GET /courses",
         f"GET /courses/{COURSE}/plan",
         f"GET /courses/{other}/plan",
+    ]
+
+
+@pytest.mark.parametrize("counts", [(1, 3), (2, 2, 2)])
+def test_course_plan_clusters_do_not_share_deadlines(
+    api: FakeApi,
+    summary_clock: None,
+    counts: tuple[int, ...],
+) -> None:
+    """Keep each deadline in at most one cluster without hiding later deadlines."""
+    items = [
+        {
+            "kind": "event",
+            "title": f"Work {day}-{i}",
+            "end": f"2026-12-{day:02}T18:00:00Z",
+            "available": True,
+        }
+        for day, count in enumerate(counts, start=7)
+        for i in range(count)
+    ]
+    api.routes["GET", f"/courses/{COURSE}/plan"] = (200, {"course": COURSE, "items": items})
+    result = toolbox(api).run(
+        call("get_course_plan", course=COURSE, **{**WINDOW, "end_date": "2026-12-09"}),
+    )
+
+    assert result.outcome == "ok"
+    plan = json.loads(result.text)
+    assert plan["clusters"] == [
+        {"start_date": "2026-12-07", "end_date": "2026-12-08", "deadlines": 4},
+    ]
+    assert [item["title"] for item in plan["courses"][0]["deadlines"]] == [
+        item["title"] for item in items
     ]
 
 
@@ -696,11 +730,38 @@ def test_a_model_failure_stops_with_fixed_text(api: FakeApi, retryable: bool, ke
     assert "429" not in result.reply
 
 
-def test_an_empty_reply(api: FakeApi) -> None:
-    """An empty reply."""
-    result, _ = turn(api, say("  "))
+def test_an_empty_reply_is_asked_once_more(api: FakeApi) -> None:
+    """One empty reply is retried; the second answer is used (#103: Gemini sometimes says nothing)."""
+    result, model = turn(api, say("  "), say("Which course?"))
+
+    assert result.stop_reason == "replied"
+    assert result.reply == "Which course?"
+    assert len(model.calls) == 2
+    assert result.record["empty_retries"] == 1
+    assert result.record["model_calls"] == 2
+
+
+def test_two_empty_replies_stop_with_fixed_text(api: FakeApi) -> None:
+    """A second empty reply in a row ends the turn with fixed text, nothing written."""
+    result, model = turn(api, say("  "), say(""), say("never asked"))
 
     assert result.stop_reason == "empty_reply"
+    assert result.reply == STOP_MESSAGES["empty_reply"]
+    assert len(model.calls) == 2
+    assert api.paths() == []
+
+
+def test_the_retry_goes_through_the_budget_and_limits(api: FakeApi) -> None:
+    """The retry is a model call like any other: reserved first, and bound by the call limit."""
+    budget = Budget()
+
+    retried, _ = turn(api, say(""), say("ok"), budget=budget)
+    limited, model = turn(api, say(""), say("ok"), limits=Limits(model_calls=1))
+
+    assert budget.asked == 2
+    assert retried.stop_reason == "replied"
+    assert limited.stop_reason == "limit_model_calls"
+    assert len(model.calls) == 1
 
 
 def test_cancelled_before_the_first_model_call(api: FakeApi) -> None:
@@ -1207,3 +1268,31 @@ def test_the_instructions_carry_the_policy() -> None:
     """The prompt says what to decline and what to ask about (docs/acceptable-use.md)."""
     for phrase in ("doing coursework for them", "anything about another person", "Ask one short"):
         assert phrase in SYSTEM_PROMPT
+
+
+# ----- #103: the tool says which fields each change takes, matching what's accepted -----
+
+
+def test_the_propose_description_lists_exactly_each_ops_accepted_fields() -> None:
+    """The fields the description gives each op are the fields its validation accepts.
+
+    The S1 evaluation traced invalid proposals to the model guessing fields; the description
+    now lists them, and this keeps the list from drifting from the models.
+    """
+    from course_agent_service import tools
+
+    spec = next(s for s in TOOL_SPECS if s.name == "propose_changes")
+    models: dict[str, type[BaseModel]] = {
+        "create_event": tools.CreateEventArg,
+        "update_event": tools.UpdateEventArg,
+        "delete_event": tools.DeleteEventArg,
+        "create_issue": tools.CreateIssueArg,
+        "update_issue": tools.UpdateIssueArg,
+        "delete_issue": tools.DeleteIssueArg,
+        "write_document": tools.WriteDocumentArg,
+    }
+    for op, model in models.items():
+        listed = spec.description.split(f"{op}: ", 1)[1].split(".", 1)[0]
+        documented = {f.strip().removesuffix(" only") for f in listed.split(",")}
+        accepted = set(model.model_fields) - {"op"}
+        assert documented == accepted, op

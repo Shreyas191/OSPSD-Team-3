@@ -115,8 +115,9 @@ def score_plan(case: dict[str, Any], plans: list[dict[str, Any]]) -> list[str]:
             for item in group["deadlines"]
         )
     )
-    if sum(group["unavailable_events"] for group in plan["courses"]) != 1:
-        failures.append("expected one unavailable calendar event")
+    unavailable = sum(row["expected"] == "unavailable" for row in case["records"])
+    if sum(group["unavailable_events"] for group in plan["courses"]) != unavailable:
+        failures.append(f"expected {unavailable} unavailable calendar events")
     return failures
 
 
@@ -186,8 +187,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--scripted", action="store_true", help="run only a scripted harness control")
     parser.add_argument("--out", type=Path, help="write JSON evidence here")
+    cases = {case["id"]: case for case in json.loads(CASES.read_text(encoding="utf-8"))["cases"]}
+    parser.add_argument("--case", choices=cases, default="heavy-week")
     args = parser.parse_args()
-    case = json.loads(CASES.read_text(encoding="utf-8"))["cases"][0]
+    case = cases[args.case]
     specs = [{"name": s.name, "description": s.description, "parameters": s.parameters} for s in tools.TOOL_SPECS]
     version = hashlib.sha256((SYSTEM_PROMPT + json.dumps(specs, sort_keys=True)).encode()).hexdigest()[:8]
     result: dict[str, Any] = {"case": case["id"], "prompt_version": version}
