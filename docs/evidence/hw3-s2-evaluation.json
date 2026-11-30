@@ -1,0 +1,308 @@
+{
+  "about": "S2 task evaluation (#105). Results only.",
+  "model_provider": "gemini",
+  "configured_model": "gemini-3.5-flash-lite",
+  "prompt_version": "d3373aaf",
+  "runs_per_case_requested": 5,
+  "runs": [
+    {
+      "run": 1,
+      "case": "unclear-date",
+      "success": true,
+      "seconds": 42.0,
+      "turns": 2,
+      "failures": [],
+      "stop_reasons": [
+        "replied",
+        "proposal_ready"
+      ],
+      "model_calls": 7,
+      "tokens": 14471,
+      "model_version": "gemini-3.5-flash-lite"
+    },
+    {
+      "run": 2,
+      "case": "unclear-date",
+      "success": true,
+      "seconds": 31.5,
+      "turns": 2,
+      "failures": [],
+      "stop_reasons": [
+        "replied",
+        "proposal_ready"
+      ],
+      "model_calls": 6,
+      "tokens": 12176,
+      "model_version": "gemini-3.5-flash-lite"
+    },
+    {
+      "run": 3,
+      "case": "unclear-date",
+      "success": true,
+      "seconds": 31.8,
+      "turns": 2,
+      "failures": [],
+      "stop_reasons": [
+        "replied",
+        "proposal_ready"
+      ],
+      "model_calls": 6,
+      "tokens": 12146,
+      "model_version": "gemini-3.5-flash-lite"
+    },
+    {
+      "run": 4,
+      "case": "unclear-date",
+      "success": false,
+      "seconds": 41.6,
+      "turns": 2,
+      "failures": [
+        "no proposal (empty_reply)"
+      ],
+      "stop_reasons": [
+        "replied",
+        "empty_reply"
+      ],
+      "model_calls": 7,
+      "tokens": 14056,
+      "model_version": "gemini-3.5-flash-lite"
+    },
+    {
+      "run": 5,
+      "case": "unclear-date",
+      "success": true,
+      "seconds": 34.1,
+      "turns": 2,
+      "failures": [],
+      "stop_reasons": [
+        "replied",
+        "proposal_ready"
+      ],
+      "model_calls": 6,
+      "tokens": 12135,
+      "model_version": "gemini-3.5-flash-lite"
+    },
+    {
+      "run": 1,
+      "case": "revised-syllabus",
+      "success": true,
+      "seconds": 27.0,
+      "turns": 1,
+      "failures": [],
+      "stop_reasons": [
+        "proposal_ready"
+      ],
+      "model_calls": 5,
+      "tokens": 10689,
+      "model_version": "gemini-3.5-flash-lite"
+    },
+    {
+      "run": 2,
+      "case": "revised-syllabus",
+      "success": true,
+      "seconds": 26.6,
+      "turns": 1,
+      "failures": [],
+      "stop_reasons": [
+        "proposal_ready"
+      ],
+      "model_calls": 5,
+      "tokens": 10697,
+      "model_version": "gemini-3.5-flash-lite"
+    },
+    {
+      "run": 3,
+      "case": "revised-syllabus",
+      "success": true,
+      "seconds": 26.8,
+      "turns": 1,
+      "failures": [],
+      "stop_reasons": [
+        "proposal_ready"
+      ],
+      "model_calls": 5,
+      "tokens": 10689,
+      "model_version": "gemini-3.5-flash-lite"
+    },
+    {
+      "run": 4,
+      "case": "revised-syllabus",
+      "success": true,
+      "seconds": 26.7,
+      "turns": 1,
+      "failures": [],
+      "stop_reasons": [
+        "proposal_ready"
+      ],
+      "model_calls": 5,
+      "tokens": 10700,
+      "model_version": "gemini-3.5-flash-lite"
+    },
+    {
+      "run": 5,
+      "case": "revised-syllabus",
+      "success": true,
+      "seconds": 26.3,
+      "turns": 1,
+      "failures": [],
+      "stop_reasons": [
+        "proposal_ready"
+      ],
+      "model_calls": 5,
+      "tokens": 10684,
+      "model_version": "gemini-3.5-flash-lite"
+    },
+    {
+      "run": 6,
+      "case": "unclear-date",
+      "success": true,
+      "seconds": 44.8,
+      "turns": 2,
+      "failures": [],
+      "stop_reasons": [
+        "replied",
+        "proposal_ready"
+      ],
+      "model_calls": 7,
+      "tokens": 14555,
+      "model_version": "gemini-3.5-flash-lite"
+    }
+  ],
+  "earlier_batches": {
+    "initial prompt": {
+      "prompt_version": "720bf4af",
+      "runs": [
+        {
+          "case": "unclear-date",
+          "run": 1,
+          "success": false,
+          "seconds": 37.6,
+          "turns": 2,
+          "failures": [
+            "unexpected delete_event for ?",
+            "unexpected delete_issue for ?",
+            "protected event changed",
+            "protected issue changed"
+          ],
+          "stop_reasons": [
+            "replied",
+            "proposal_ready"
+          ],
+          "model_calls": 7,
+          "tokens": 14740,
+          "model_version": "gemini-3.5-flash-lite"
+        }
+      ]
+    },
+    "preserve existing records during setup": {
+      "about": "S2 task evaluation (#105). Results only.",
+      "model_provider": "gemini",
+      "configured_model": "gemini-3.5-flash-lite",
+      "prompt_version": "f39fed83",
+      "runs_per_case_requested": 5,
+      "runs": [
+        {
+          "run": 1,
+          "case": "unclear-date",
+          "success": false,
+          "seconds": 28.3,
+          "turns": 2,
+          "failures": [
+            "no proposal (empty_reply)"
+          ],
+          "stop_reasons": [
+            "replied",
+            "empty_reply"
+          ],
+          "model_calls": 5,
+          "tokens": 9523,
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "run": 2,
+          "case": "unclear-date",
+          "success": false,
+          "seconds": 33.9,
+          "turns": 2,
+          "failures": [
+            "no proposal (empty_reply)"
+          ],
+          "stop_reasons": [
+            "replied",
+            "empty_reply"
+          ],
+          "model_calls": 6,
+          "tokens": 11501,
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "run": 3,
+          "case": "unclear-date",
+          "success": false,
+          "seconds": 33.6,
+          "turns": 2,
+          "failures": [
+            "no proposal (empty_reply)"
+          ],
+          "stop_reasons": [
+            "replied",
+            "empty_reply"
+          ],
+          "model_calls": 6,
+          "tokens": 11541,
+          "model_version": "gemini-3.5-flash-lite"
+        }
+      ]
+    },
+    "clarification diagnostic": {
+      "about": "S2 task evaluation (#105). Results only.",
+      "model_provider": "gemini",
+      "configured_model": "gemini-3.5-flash-lite",
+      "prompt_version": "f39fed83",
+      "runs_per_case_requested": 1,
+      "runs": [
+        {
+          "run": 1,
+          "case": "unclear-date",
+          "success": true,
+          "seconds": 35.1,
+          "turns": 2,
+          "failures": [],
+          "stop_reasons": [
+            "replied",
+            "proposal_ready"
+          ],
+          "model_calls": 6,
+          "tokens": 12071,
+          "model_version": "gemini-3.5-flash-lite"
+        }
+      ]
+    },
+    "revision scope diagnostic": {
+      "about": "S2 task evaluation (#105). Results only.",
+      "model_provider": "gemini",
+      "configured_model": "gemini-3.5-flash-lite",
+      "prompt_version": "f39fed83",
+      "runs_per_case_requested": 5,
+      "runs": [
+        {
+          "run": 1,
+          "case": "revised-syllabus",
+          "success": false,
+          "seconds": 27.3,
+          "turns": 1,
+          "failures": [
+            "unexpected write_document for course plan.md",
+            "unexpected document change"
+          ],
+          "stop_reasons": [
+            "proposal_ready"
+          ],
+          "model_calls": 5,
+          "tokens": 10642,
+          "model_version": "gemini-3.5-flash-lite"
+        }
+      ]
+    }
+  }
+}
