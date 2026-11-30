@@ -122,12 +122,24 @@ class UnreachableCalendar(InMemoryCalendar):
 
 
 class RateLimitedTracker(InMemoryIssueTracker):
-    """Trello answers 429: refused before anything is written."""
+    """Trello answers 429: refused before anything is written.
+
+    Raised as Team 4's adapter (v1.1.0) raises it when creating a card gets an HTTP 429:
+    ``PROVIDER_ERROR`` with ``cause="provider_status=429"``, then ``may_have_applied=False``,
+    since Trello creates nothing on a 4xx (``TrelloIssueProvider.create_issue``). Left unset,
+    the contract would count a provider error as possibly applied.
+    """
 
     def create_issue(self, title: str) -> Issue:  # noqa: ARG002
         """Refuse."""
-        msg = "Rate limited (controlled failure)"
-        raise ServiceError(IssueCode.PROVIDER_ERROR, msg, provider_involved=True, may_have_applied=False)
+        msg = "The issue tracker is rate limiting requests"
+        raise ServiceError(
+            IssueCode.PROVIDER_ERROR,
+            msg,
+            provider_involved=True,
+            cause="provider_status=429",
+            may_have_applied=False,
+        )
 
 
 class InstanceKilledError(BaseException):
