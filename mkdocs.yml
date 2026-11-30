@@ -47,6 +47,7 @@ nav:
   - 'Rollout and Recovery (HW3)': 'rollout.md'
   - 'Acceptable Use (HW3)': 'acceptable-use.md'
   - 'Security Tests (HW3)': 'security-tests.md'
+  - 'S1 Task Evaluation (HW3)': 's1-evaluation.md'
   - 'API Reference':
     - 'Cloud Storage Client API': 'api/cloud_storage_client_api.md'
     - 'Dropbox Client Implementation': 'api/dropbox_client_impl.md'
