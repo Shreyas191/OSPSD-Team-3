@@ -61,10 +61,40 @@ Settings come only from the environment. The image contains none of them.
 | `DEV_SIGN_IN` | No (off unless `enabled`; always off on demo) | No | Accept the `X-Dev-User` header on product routes as a development user, who runs on the service's shared clients above and has no connections. A bearer token, when sent, always wins. See `identity.py` |
 | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` | For sign-in or calendar connections | Secret: yes | The Google OAuth client ("Web application"); see `infra/sign_in.tf` |
 | `SIGN_IN_REDIRECT_URI` | For sign-in (without it, `/auth/google/*` answers 503) | No | Where Google sends the browser after sign-in: the interface's callback |
+| `MODEL_CALLS_PER_USER_PER_DAY` | No (default 25) | No | Model calls each user may make per day (Pacific time, when Gemini's allowance resets); past it, turns answer `429 daily_limit_reached`. See `usage.py` |
+| `MODEL_CALLS_PER_MINUTE` | No (default 15, Gemini's free tier) | No | Model calls the whole project may make per minute, shared by every agent instance; past it, a turn waits for the next minute |
+| `MODEL_CALLS_PER_PROJECT_PER_DAY` | No (default 500, Gemini's daily allowance) | No | Model calls the whole project may make per day (Pacific time); past it, every user's turns answer `429 daily_limit_reached` instead of failing at Gemini partway through. The count is the `project-day` row of `usage_counters` |
+| `EXECUTION` | No (on unless `disabled`) | No | The operator's switch: `disabled` makes `POST /proposals/{id}/execute` answer `503 execution_disabled`, while reads, proposals and approvals keep working. Changing it creates a revision that gets **no traffic** until it is moved there: follow [Pausing executions](#pausing-executions) |
 | `TOKEN_ENCRYPTION_KEY` | For connections (without it, `/connections` and product routes for signed-in users answer 503) | Yes | Fernet key that encrypts stored provider tokens; see `infra/connections.tf` and `connections.py` |
 | `DROPBOX_CONNECT_REDIRECT_URI` | To offer Dropbox connections | No | Where Dropbox sends the browser back; uses `DROPBOX_APP_KEY`/`_SECRET` (an App folder app) |
 | `CALENDAR_CONNECT_REDIRECT_URI` | To offer Google Calendar connections | No | Where Google sends the browser back after the `calendar.events` consent; uses the OAuth client above |
 | `TRELLO_CONNECT_API_KEY`, `TRELLO_CONNECT_RETURN_URL` | To offer Trello connections | No (the key is public) | The Power-Up's API key, and where Trello returns the browser with the token in the fragment |
+
+### Pausing executions
+
+The pipeline pins each service's traffic to the tag of its release (`--to-tags=rel-<sha>=100`, `scripts/deploy.sh`). A revision created any other way, by `gcloud run services update` or by `tofu apply`, **serves nothing** until traffic moves to it. So setting `EXECUTION=disabled` alone doesn't stop executions: the release that is serving still has executions on.
+
+The new revision must also be built from the image that is **serving now**, not from the service's template. `deploy.sh` puts each release's image in the template before its smoke check, and a release that fails the check stays there without traffic. A revision built from the template would then run that failed release, and moving traffic to it would put the broken image in front of students, right when something is already wrong.
+
+**Stop executions** (for example on demo):
+
+```bash
+SERVICE=cloud-storage-service-demo REGION=us-central1
+serving=$(gcloud run services describe "$SERVICE" --region="$REGION" --format=json \
+  | python3 -c 'import json,sys; print(next(t["revisionName"] for t in json.load(sys.stdin)["status"]["traffic"] if t.get("percent") == 100))')
+image=$(gcloud run revisions describe "$serving" --region="$REGION" --format='value(spec.containers[0].image)')
+gcloud run services update "$SERVICE" --region="$REGION" \
+  --image="$image" --update-env-vars=EXECUTION=disabled --tag=paused
+gcloud run services update-traffic "$SERVICE" --region="$REGION" --to-tags=paused=100
+```
+
+`$image` is the serving revision's image by digest, so the `paused` revision runs exactly the release that was serving, with only `EXECUTION` changed.
+
+**Keep it off** across a later `tofu apply`: also add the environment to `execution_disabled` (for example `execution_disabled = ["demo"]`) and apply. Don't move traffic to the revision `tofu apply` creates: it is built from the template's image, which may be a failed release. The `paused` revision above is the one that serves.
+
+Then check it took effect: `POST /proposals/{id}/execute` with a signed-in session answers `503 execution_disabled`, and `GET /proposals/{id}` still works. `gcloud run services describe "$SERVICE" --region="$REGION" --format=json` shows `paused` with 100%.
+
+The next pipeline release builds on the service's current settings, so it keeps executions off. **To turn them back on,** move traffic back to the release that was serving (`--to-tags=rel-<sha>=100`; its revision still has executions on), then remove the setting from the template so later releases have it on too: `gcloud run services update "$SERVICE" --region="$REGION" --remove-env-vars=EXECUTION` (the revision it makes gets no traffic; leave it so), or take the environment out of `execution_disabled` and apply.
 
 ### The startup check
 
