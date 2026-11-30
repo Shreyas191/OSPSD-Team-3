@@ -201,24 +201,37 @@ def owned_record(
     user_id: uuid.UUID,
     kind: str,
     record_id: str,
+    *,
+    course: str | None = None,
 ) -> ExternalRecord | None:
     """Return the live record of this kind that this user's proposals created, if any."""
-    return session.scalars(
-        select(ExternalRecord).where(
-            ExternalRecord.user_id == user_id,
-            ExternalRecord.kind == kind,
-            ExternalRecord.provider_record_id == record_id,
-            ExternalRecord.deleted_at.is_(None),
-        ),
-    ).first()
+    query = select(ExternalRecord).where(
+        ExternalRecord.user_id == user_id,
+        ExternalRecord.kind == kind,
+        ExternalRecord.provider_record_id == record_id,
+        ExternalRecord.deleted_at.is_(None),
+    )
+    if course is not None:
+        query = query.where(ExternalRecord.course_key == course)
+    return session.scalars(query).first()
 
 
 def check_targets(session: Session, user_id: uuid.UUID, changes: list[dict[str, Any]]) -> None:
-    """Refuse any update or delete of a record this user's proposals didn't create."""
+    """Refuse updates and deletes outside the user's records for the selected course."""
     for index, change in enumerate(changes):
         target = _TARGET.get(change["op"])
-        if target and owned_record(session, user_id, target[1], change[target[0]]) is None:
-            msg = f"Change {index} targets a {target[1]} this account didn't create"
+        if (
+            target
+            and owned_record(
+                session,
+                user_id,
+                target[1],
+                change[target[0]],
+                course=change["course"],
+            )
+            is None
+        ):
+            msg = f"Change {index} targets a {target[1]} this account didn't create for this course"
             raise ProposalError(400, "invalid_request", msg)
 
 

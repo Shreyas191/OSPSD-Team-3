@@ -242,7 +242,8 @@ TOOL_SPECS: tuple[ToolSpec, ...] = (
     ToolSpec(
         "get_course_plan",
         "List the events, cards and documents Course Autopilot already created for a course, "
-        "with their IDs. Use it before changing or removing anything.",
+        "with their live values and stable IDs. Read it in the current turn before updating "
+        "or deleting records. Only available records from this course may be targeted.",
         {"type": "object", "properties": {"course": _COURSE}, "required": ["course"]},
     ),
     ToolSpec(
@@ -363,6 +364,7 @@ class Toolbox:
         """Bind the API client (the caller's identity) and the conversation proposals join."""
         self._api = api
         self._conversation_id = conversation_id
+        self._plans: dict[str, dict[tuple[str, str], dict[str, Any]]] = {}
         self._runners: dict[str, tuple[type[_Args], Callable[[Any], ToolResult]]] = {
             "list_courses": (NoArgs, lambda _a: self._ok(self._api.list_courses())),
             "list_course_documents": (
@@ -372,7 +374,7 @@ class Toolbox:
             "read_document": (DocumentArgs, self._read_document),
             "get_course_plan": (
                 CourseArgs,
-                lambda a: self._ok(self._api.get_course_plan(a.course)),
+                self._get_course_plan,
             ),
             "propose_changes": (ProposeArgs, self._propose),
         }
@@ -402,8 +404,32 @@ class Toolbox:
         text = f"{_json(header)}\n{DOCUMENT_START}\n{body['text']}\n{DOCUMENT_END}"
         return ToolResult(text, "ok")
 
+    def _get_course_plan(self, args: CourseArgs) -> ToolResult:
+        self._plans.pop(args.course, None)
+        plan = self._api.get_course_plan(args.course)
+        self._plans[args.course] = {
+            (item["kind"], item["id"]): item
+            for item in plan["items"]
+            if item.get("available", True)
+        }
+        return self._ok(plan)
+
     def _propose(self, args: ProposeArgs) -> ToolResult:
         changes = args.to_api()
+        plan = self._plans.get(args.course)
+        for change in changes:
+            if plan is not None and change["op"].startswith(("update_", "delete_")):
+                kind = change["op"].split("_")[1]
+                item = plan.get((kind, change[f"{kind}_id"]))
+                if item is None:
+                    return _error(
+                        "The target is not an available record from get_course_plan "
+                        "for this course. "
+                        "Read the plan in this turn and use only its exact IDs.",
+                        "refused",
+                    )
+                if change["op"].startswith("update_") and _unchanged(change, item):
+                    return _error("Omit updates that leave a record unchanged.", "refused")
         proposal = self._api.create_proposal(changes, self._conversation_id)
         summary = {
             "proposal_id": proposal["id"],
@@ -417,3 +443,14 @@ class Toolbox:
             proposal=proposal,
             record={"proposal_id": proposal["id"], "changes": len(changes)},
         )
+
+
+def _unchanged(change: dict[str, Any], item: dict[str, Any]) -> bool:
+    if change["title"] != item["title"]:
+        return False
+    if change["op"] == "update_issue":
+        return True
+    return all(
+        datetime.fromisoformat(change[key]) == datetime.fromisoformat(item[key])
+        for key in ("start", "end")
+    )

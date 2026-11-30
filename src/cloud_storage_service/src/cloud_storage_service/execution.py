@@ -544,7 +544,7 @@ def _create_event(_s: Any, _u: uuid.UUID, c: dict[str, Any], v: Verticals) -> Ou
 
 
 def _update_event(s: Any, u: uuid.UUID, c: dict[str, Any], v: Verticals) -> Outcome:  # noqa: ANN401
-    if owned_record(s, u, "event", c["event_id"]) is None:
+    if owned_record(s, u, "event", c["event_id"], course=c["course"]) is None:
         return _not_ours("event")
     v.calendar.replace(
         c["event_id"],
@@ -560,7 +560,7 @@ def _update_event(s: Any, u: uuid.UUID, c: dict[str, Any], v: Verticals) -> Outc
 
 
 def _delete_event(s: Any, u: uuid.UUID, c: dict[str, Any], v: Verticals) -> Outcome:  # noqa: ANN401
-    if owned_record(s, u, "event", c["event_id"]) is None:
+    if owned_record(s, u, "event", c["event_id"], course=c["course"]) is None:
         return _not_ours("event")
     v.calendar.delete(c["event_id"])
     try:
@@ -587,7 +587,7 @@ def _create_issue(_s: Any, _u: uuid.UUID, c: dict[str, Any], v: Verticals) -> Ou
 
 
 def _update_issue(s: Any, u: uuid.UUID, c: dict[str, Any], v: Verticals) -> Outcome:  # noqa: ANN401
-    if owned_record(s, u, "issue", c["issue_id"]) is None:
+    if owned_record(s, u, "issue", c["issue_id"], course=c["course"]) is None:
         return _not_ours("card")
     v.issues.update_issue(c["issue_id"], IssueUpdate(title=c["title"]))
     if v.issues.get_issue(c["issue_id"], fresh=True).title != c["title"]:
@@ -597,7 +597,7 @@ def _update_issue(s: Any, u: uuid.UUID, c: dict[str, Any], v: Verticals) -> Outc
 
 
 def _delete_issue(s: Any, u: uuid.UUID, c: dict[str, Any], v: Verticals) -> Outcome:  # noqa: ANN401
-    if owned_record(s, u, "issue", c["issue_id"]) is None:
+    if owned_record(s, u, "issue", c["issue_id"], course=c["course"]) is None:
         return _not_ours("card")
     v.issues.delete_issue(c["issue_id"])
     try:
