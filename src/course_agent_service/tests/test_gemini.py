@@ -304,7 +304,8 @@ def test_a_connection_dropped_under_the_real_sdk_is_a_model_error() -> None:
     """The real SDK client, with a connection that drops, ends in a retryable model error."""
 
     def drop(request: httpx.Request) -> httpx.Response:
-        raise httpx.ReadError("[Errno 54] Connection reset by peer", request=request)
+        msg = "[Errno 54] Connection reset by peer"
+        raise httpx.ReadError(msg, request=request)
 
     client = genai.Client(
         api_key="test-key-not-real",
