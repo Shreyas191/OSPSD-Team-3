@@ -43,3 +43,4 @@ ul.changes span { margin-right: 0.5rem; }
 .outcome { display: inline-block; font-weight: 600; }
 .outcome.failed, .outcome.uncertain { text-decoration: underline; }
 form.resolve { margin: 0.5rem 0 0 1rem; }
+ul.changes li.removal { border-left: 3px solid currentColor; padding-left: 0.75rem; }

@@ -4,10 +4,11 @@ from html import unescape
 
 import pytest
 from fastapi.testclient import TestClient
-from httpx import Response
+from httpx import Client, MockTransport, ReadTimeout, Request, Response
 
-from course_web.app import NOTICES, SESSION_COOKIE
-from course_web.views import when
+from course_web.app import NOTICES, SESSION_COOKIE, _plans
+from course_web.backend import Api, Proposal
+from course_web.views import NOT_IN_PLAN, NOT_LOOKED_UP, change_views, when
 
 from .conftest import CARD, EVENT, PLAN, SESSION_TOKEN, FakeApi, changes_hash, csrf
 
@@ -551,3 +552,211 @@ def test_every_step_keeps_the_conversation(
     assert f"conversation={CONVERSATION}" in response.headers["location"]
     assert f'<a href="/chat/{CONVERSATION}">Back to the conversation</a>' in page
     assert "evil" not in dropped.headers.get("location", "")
+
+
+# ----- Removals: named, set apart and unchecked (the review is what stops an unwanted one) -----
+
+COURSE = "CS-GY 6083"
+REMOVE_CARD = {"op": "delete_issue", "course": COURSE, "issue_id": "card-9"}
+REMOVE_EVENT = {"op": "delete_event", "course": COURSE, "event_id": "evt-7"}
+RENAME_CARD = {"op": "update_issue", "course": COURSE, "issue_id": "card-9", "title": "New name"}
+PLAN_ITEMS = [
+    {"kind": "issue", "id": "card-9", "title": "Final project, Dec 15", "available": True},
+    {
+        "kind": "event",
+        "id": "evt-7",
+        "title": "Midterm",
+        "start": "2026-12-10T18:00:00-05:00",
+        "end": "2026-12-10T20:00:00-05:00",
+        "available": True,
+    },
+]
+
+
+def _page(fake_api: FakeApi, browser: TestClient, changes: list[dict[str, str]]) -> str:
+    proposal_id = fake_api.add_proposal(changes)
+    _signed_in(browser)
+    page: str = browser.get(f"/proposals/{proposal_id}").text
+    return unescape(page)
+
+
+def _plan_calls(fake_api: FakeApi) -> list[str]:
+    return [p for _, p, _, _ in fake_api.calls if p.endswith("/plan")]
+
+
+def test_a_removal_shows_what_it_removes(fake_api: FakeApi, browser: TestClient) -> None:
+    """The card's and the event's name and time now, not only their IDs."""
+    fake_api.plans[COURSE] = PLAN_ITEMS
+
+    page = _page(fake_api, browser, [REMOVE_CARD, REMOVE_EVENT])
+
+    assert "Final project, Dec 15" in page
+    assert "Midterm" in page
+    assert "Thu Dec 10, 2026, 6:00 PM to 8:00 PM (UTC-05:00)" in page
+    assert "Removes the one with ID card-9" in page
+    assert _plan_calls(fake_api) == [f"/courses/{COURSE}/plan"]
+
+
+def test_removals_start_unchecked_and_other_changes_checked(
+    fake_api: FakeApi,
+    browser: TestClient,
+) -> None:
+    """Only the removal needs the person to check it, and the page says why."""
+    page = _page(fake_api, browser, [EVENT, REMOVE_CARD, CARD])
+
+    assert 'name="keep" value="0" checked' in page
+    assert 'name="keep" value="1">' in page
+    assert 'name="keep" value="2" checked' in page
+    assert "They start unchecked" in page
+
+
+def test_without_removals_every_change_starts_checked(
+    fake_api: FakeApi,
+    browser: TestClient,
+) -> None:
+    """Nothing is looked up, and the page has no removal notice."""
+    page = _page(fake_api, browser, [EVENT, CARD])
+
+    assert page.count(" checked>") == 2
+    assert "They start unchecked" not in page
+    assert _plan_calls(fake_api) == []
+
+
+def test_an_update_shows_the_name_now(fake_api: FakeApi, browser: TestClient) -> None:
+    """A rename shows the card's current name and the new one, and starts checked."""
+    fake_api.plans[COURSE] = PLAN_ITEMS
+
+    page = _page(fake_api, browser, [RENAME_CARD])
+
+    assert "Final project, Dec 15" in page
+    assert "New name" in page
+    assert 'name="keep" value="0" checked' in page
+
+
+def test_a_record_not_in_the_plan_says_so(fake_api: FakeApi, browser: TestClient) -> None:
+    """An event's ID given as a card, or another course's record, isn't given a name."""
+    fake_api.plans[COURSE] = PLAN_ITEMS
+
+    page = _page(fake_api, browser, [{**REMOVE_CARD, "issue_id": "evt-7"}])
+
+    assert NOT_IN_PLAN in page
+    assert "Midterm" not in page
+
+
+@pytest.mark.parametrize("code", ["not_connected", "provider_unavailable", "unauthorized"])
+def test_a_failed_lookup_still_shows_the_proposal(
+    fake_api: FakeApi,
+    browser: TestClient,
+    code: str,
+) -> None:
+    """The removal says its name couldn't be looked up, stays unchecked and shows its ID."""
+    fake_api.fail[f"GET /courses/{COURSE}/plan"] = (503, code)
+
+    page = _page(fake_api, browser, [REMOVE_CARD])
+
+    assert NOT_LOOKED_UP in page
+    assert "card-9" in page
+    assert 'name="keep" value="0">' in page
+
+
+def test_a_record_its_provider_cant_return_isnt_named(
+    fake_api: FakeApi,
+    browser: TestClient,
+) -> None:
+    """The plan lists it without a title."""
+    fake_api.plans[COURSE] = [{"kind": "issue", "id": "card-9", "title": "", "available": False}]
+
+    assert NOT_LOOKED_UP in _page(fake_api, browser, [REMOVE_CARD])
+
+
+def test_a_removed_records_name_is_shown_as_text(fake_api: FakeApi, browser: TestClient) -> None:
+    """A title from the provider can't add markup."""
+    fake_api.plans[COURSE] = [{**PLAN_ITEMS[0], "title": "<img src=x>"}]
+    proposal_id = fake_api.add_proposal([REMOVE_CARD])
+    _signed_in(browser)
+
+    page = browser.get(f"/proposals/{proposal_id}").text
+
+    assert "<img" not in page
+    assert "&lt;img src=x&gt;" in page
+
+
+def test_a_course_name_is_one_path_segment(fake_api: FakeApi, browser: TestClient) -> None:
+    """A course with ``?`` and ``#`` is looked up whole."""
+    course = "CS? #1"
+    fake_api.plans[course] = PLAN_ITEMS
+
+    assert "Final project, Dec 15" in _page(fake_api, browser, [{**REMOVE_CARD, "course": course}])
+
+
+def test_approving_with_no_removal_checked_rejects_nothing(
+    fake_api: FakeApi,
+    browser: TestClient,
+) -> None:
+    """The person may have missed the unchecked box: the proposal stays, and the page says so."""
+    proposal_id = fake_api.add_proposal([REMOVE_CARD])
+    token = _signed_in(browser)
+
+    response = browser.post(
+        f"/proposals/{proposal_id}/approve",
+        data={"csrf_token": token, "changes_hash": changes_hash([REMOVE_CARD])},
+    )
+
+    assert response.headers["location"] == f"/proposals/{proposal_id}?notice=none_checked"
+    assert fake_api.proposals[proposal_id]["status"] == "pending"
+    assert NOTICES["none_checked"] in unescape(browser.get(response.headers["location"]).text)
+
+
+def test_an_unchecked_removal_is_left_out(fake_api: FakeApi, browser: TestClient) -> None:
+    """Submitting the form as it opens keeps the rest for review, without the removal."""
+    changes = [EVENT, REMOVE_CARD]
+    proposal_id = fake_api.add_proposal(changes)
+    token = _signed_in(browser)
+
+    browser.post(
+        f"/proposals/{proposal_id}/approve",
+        data={"csrf_token": token, "changes_hash": changes_hash(changes), "keep": ["0"]},
+    )
+
+    [new_id] = set(fake_api.proposals) - {proposal_id}
+    assert fake_api.proposals[new_id]["changes"] == [EVENT]
+
+
+def test_a_checked_removal_is_approved(fake_api: FakeApi, browser: TestClient) -> None:
+    """Checking it is all a wanted removal needs."""
+    proposal_id = fake_api.add_proposal([REMOVE_CARD])
+    token = _signed_in(browser)
+
+    browser.post(
+        f"/proposals/{proposal_id}/approve",
+        data={"csrf_token": token, "changes_hash": changes_hash([REMOVE_CARD]), "keep": ["0"]},
+    )
+
+    assert fake_api.proposals[proposal_id]["status"] == "done"
+
+
+def test_a_decided_proposal_looks_nothing_up(fake_api: FakeApi, browser: TestClient) -> None:
+    """After the decision the records may be gone, so only the IDs are shown."""
+    proposal_id = fake_api.add_proposal([REMOVE_CARD], "done")
+    _signed_in(browser)
+
+    assert "card-9" in browser.get(f"/proposals/{proposal_id}").text
+    assert _plan_calls(fake_api) == []
+
+
+def test_an_unreachable_api_is_asked_once() -> None:
+    """With the API down, a proposal over many courses doesn't wait for each one."""
+    asked: list[str] = []
+
+    def down(request: Request) -> Response:
+        asked.append(request.url.path)
+        msg = "timed out"
+        raise ReadTimeout(msg, request=request)
+
+    changes = [{**REMOVE_CARD, "course": f"C{i}"} for i in range(3)]
+    proposal = Proposal("p", "pending", changes, "h", {})
+    with Client(transport=MockTransport(down), base_url="http://api.test") as http:
+        plans = _plans(Api(http), SESSION_TOKEN, proposal)
+
+    assert asked == ["/courses/C0/plan"]
+    assert all(v.target_note == NOT_LOOKED_UP for v in change_views(changes, {}, plans))
