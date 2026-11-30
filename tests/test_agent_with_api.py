@@ -355,3 +355,36 @@ def test_a_provider_error_while_reading_changes_nothing(
     assert len(world.model.calls) == model_calls
     assert body["proposal_id"] is None
     assert provider_state(world)[:2] == ({}, {})
+
+
+@pytest.mark.parametrize("owner", [ALICE, BOB])
+@pytest.mark.parametrize("operation", ["update_issue", "delete_issue"])
+def test_proposal_api_rejects_targets_outside_the_students_course(
+    world: World,
+    owner: dict[str, str],
+    operation: str,
+) -> None:
+    """A requested course cannot be used to target another course or student's card."""
+    other_course = "Other course"
+    seeded = world.api.post(
+        "/proposals",
+        json={"changes": [{**CARD, "course": other_course}]},
+        headers=owner,
+    ).json()
+    path = f"/proposals/{seeded['id']}"
+    assert world.api.post(f"{path}/approve", json={"changes_hash": seeded["changes_hash"]}, headers=owner).is_success
+    assert world.api.post(f"{path}/execute", headers=owner).json()["status"] == "done"
+    [issue_id] = world.issues._issues
+    change = {"op": operation, "issue_id": issue_id, "course": COURSE}
+    if operation == "update_issue":
+        change["title"] = "Renamed"
+    before = provider_state(world)
+
+    refused = world.api.post("/proposals", json={"changes": [change]}, headers=ALICE)
+    assert refused.status_code == 400
+    assert provider_state(world) == before
+
+    change["course"] = other_course
+    authorized = world.api.post("/proposals", json={"changes": [change]}, headers=owner)
+    assert authorized.status_code == 201
+    assert provider_state(world) == before

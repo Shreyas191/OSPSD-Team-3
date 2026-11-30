@@ -1059,3 +1059,140 @@ def test_the_propose_description_lists_exactly_each_ops_accepted_fields() -> Non
         documented = {f.strip().removesuffix(" only") for f in listed.split(",")}
         accepted = set(model.model_fields) - {"op"}
         assert documented == accepted, op
+
+
+@pytest.mark.parametrize("unclear", [True, False])
+def test_syllabus_clarification_precedes_a_proposal(api: FakeApi, *, unclear: bool) -> None:
+    """A clarification ends the turn, while a clear exam can be proposed immediately."""
+    syllabus = (
+        "Midterm October 15 or 22 at 2-3:30 PM Eastern"
+        if unclear
+        else "Midterm October 15 at 2-3:30 PM Eastern"
+    )
+    document = f"/courses/{COURSE}/documents/syllabus.pdf"
+    _, document_body = api.routes["GET", document]
+    api.routes["GET", document] = (
+        200,
+        {**document_body, "text": syllabus, "characters": len(syllabus)},
+    )
+    read = calls(call("read_document", course=COURSE, name="syllabus.pdf"))
+    propose = calls(call("propose_changes", course=COURSE, time_zone=ZONE, changes=[EVENT, CARD]))
+    question = "Is your midterm on October 15 or October 22?"
+    first, model = turn(api, read, say(question) if unclear else propose)
+    assert "end the turn without calling propose_changes" in model.calls[0].system
+    assert "Never update or delete an existing event or card during setup" in model.calls[0].system
+    assert syllabus in model.calls[1].messages[-1].text
+
+    if unclear:
+        assert first.stop_reason == "replied"
+        assert first.reply == question
+        assert first.proposal is None
+        assert api.paths() == [f"GET {document}"]
+        answer = "October 15, 2026."
+        final, resumed = turn(api, propose, text=answer, history=first.messages)
+        assert [m.text for m in resumed.calls[0].messages[-2:]] == [question, answer]
+    else:
+        final = first
+
+    assert final.stop_reason == "proposal_ready"
+    assert api.paths() == [f"GET {document}", "POST /proposals"]
+
+
+def test_revision_proposes_only_changed_records(api: FakeApi) -> None:
+    """The model sees live IDs and the resulting proposal contains the exact delta."""
+    moved = {
+        "kind": "event",
+        "id": "midterm-id",
+        "title": "Midterm",
+        "start": "2026-10-08T18:00:00Z",
+        "end": "2026-10-08T19:30:00Z",
+    }
+    removed = {"kind": "issue", "id": "review-id", "title": "Review quiz"}
+    unchanged = {"kind": "issue", "id": "final-id", "title": "Final exam"}
+    plan_path = f"/courses/{COURSE}/plan"
+    api.routes["GET", plan_path] = (200, {"course": COURSE, "items": [moved, removed, unchanged]})
+    changes = [
+        {**EVENT, "op": "update_event", "event_id": moved["id"]},
+        {"op": "delete_issue", "issue_id": removed["id"]},
+        {"op": "create_issue", "title": "Lab quiz"},
+    ]
+    result, model = turn(
+        api,
+        calls(call("get_course_plan", course=COURSE)),
+        calls(call("propose_changes", course=COURSE, time_zone=ZONE, changes=changes)),
+        text="Bring my course plan up to date with the revised syllabus.",
+    )
+
+    assert result.stop_reason == "proposal_ready"
+    assert api.paths() == [f"GET {plan_path}", "POST /proposals"]
+    assert json.loads(model.calls[1].messages[-1].text)["items"] == [moved, removed, unchanged]
+    assert (
+        "Preserve unrelated records, unavailable records, unchanged items" in model.calls[0].system
+    )
+    proposed = result.proposal["changes"]
+    assert [c["op"] for c in proposed] == ["update_event", "delete_issue", "create_issue"]
+    assert proposed[0]["event_id"] == moved["id"]
+    assert proposed[0]["start"] == "2026-10-15T14:00:00-04:00"
+    assert proposed[1]["issue_id"] == removed["id"]
+    assert unchanged["id"] not in json.dumps(proposed)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"op": "delete_issue", "issue_id": "unavailable"},
+        {"op": "delete_event", "event_id": "other-course"},
+        {"op": "update_issue", "issue_id": "another-user", "title": "Lab quiz"},
+        {"op": "update_issue", "issue_id": "keep", "title": "Final exam"},
+        {**EVENT, "op": "update_event", "event_id": "same-times"},
+    ],
+)
+def test_course_plan_refuses_unavailable_foreign_and_unchanged_targets(
+    api: FakeApi,
+    change: dict[str, Any],
+) -> None:
+    """Refuse targets outside the available plan and updates with equivalent values."""
+    path = f"/courses/{COURSE}/plan"
+    items = [
+        {"kind": "issue", "id": "unavailable", "available": False},
+        {"kind": "issue", "id": "keep", "title": "Final exam"},
+        {
+            "kind": "event",
+            "id": "same-times",
+            "title": "Midterm",
+            "start": "2026-10-15T18:00:00Z",
+            "end": "2026-10-15T19:30:00Z",
+        },
+    ]
+    api.routes["GET", path] = (200, {"course": COURSE, "items": items})
+    box = toolbox(api)
+    assert box.run(call("get_course_plan", course=COURSE)).outcome == "ok"
+    result = box.run(call("propose_changes", course=COURSE, time_zone=ZONE, changes=[change]))
+    assert result.outcome == "refused"
+    assert api.paths() == [f"GET {path}"]
+
+
+@pytest.mark.parametrize("second_empty", [True, False])
+def test_a_blank_answer_to_a_clarification_is_retried_once(
+    api: FakeApi,
+    *,
+    second_empty: bool,
+) -> None:
+    """Retry with the same answer and still require a valid pending proposal."""
+    history = [
+        Message(role="user", text="Set up the course from the syllabus."),
+        Message(role="assistant", text="Which date is your midterm?"),
+    ]
+    proposed = calls(call("propose_changes", course=COURSE, time_zone=ZONE, changes=[EVENT, CARD]))
+    result, model = turn(
+        api,
+        say(""),
+        say("") if second_empty else proposed,
+        text="October 15, 2026.",
+        history=history,
+    )
+    assert model.calls[0].messages == model.calls[1].messages
+    assert result.record["model_calls"] == 2
+    assert result.record["empty_retries"] == 1
+    assert result.stop_reason == ("empty_reply" if second_empty else "proposal_ready")
+    assert api.paths() == ([] if second_empty else ["POST /proposals"])
