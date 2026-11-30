@@ -15,13 +15,15 @@ change, not a code change:
       path of the OAuth token file for our own Google test account.
     - ``fake``: in memory, no provider.
     - ``failing``: every call fails (controlled failure).
+    - ``slow``: Team 5's implementation, as ``team5``, with ``CALENDAR_DELAY_SECONDS``
+      (default 5, at most 60) added before every call: the load test's slow dependency (#111).
 
 The rest of the service sees only the shared contract types, ``IssueProvider`` and
 ``CalendarService``; this module is the only one that names another team's package.
 
 A mistake stops the service at startup with a :class:`ConfigurationError` that names the
 setting, never a value: an unknown choice, a missing credential, or ``failing`` on the demo
-service (controlled failures are for the test service only).
+service (``failing`` and ``slow`` are controlled conditions, for the test service only).
 """
 
 import os
@@ -37,6 +39,7 @@ from cloud_storage_service.fake_verticals import (
     FailingIssueTracker,
     InMemoryCalendar,
     InMemoryIssueTracker,
+    SlowCalendar,
 )
 from cloud_storage_service.faults import DEMO_SERVICE
 
@@ -51,6 +54,11 @@ ISSUE_TRACKER_ENV_VAR = "ISSUE_TRACKER_IMPL"
 CALENDAR_ENV_VAR = "CALENDAR_IMPL"
 DEFAULT_IMPL = "fake"
 FAILING_IMPL = "failing"
+SLOW_IMPL = "slow"
+CONTROLLED_IMPLS = (FAILING_IMPL, SLOW_IMPL)  # never on the demo service
+CALENDAR_DELAY_ENV_VAR = "CALENDAR_DELAY_SECONDS"
+DEFAULT_CALENDAR_DELAY_SECONDS = 5.0
+MAX_CALENDAR_DELAY_SECONDS = 60.0
 
 TRELLO_SETTINGS = ("TRELLO_API_KEY", "TRELLO_TOKEN", "TRELLO_LIST_ID")
 CALENDAR_TOKEN_ENV_VAR = "CALENDAR_TOKEN_FILE"  # noqa: S105 (a setting name, not a secret)
@@ -80,6 +88,18 @@ def _team5_google() -> CalendarService:
     return create_calendar_service(token_file=token_file)
 
 
+def _slow_google() -> CalendarService:
+    raw = os.environ.get(CALENDAR_DELAY_ENV_VAR, "").strip()
+    try:
+        delay = float(raw) if raw else DEFAULT_CALENDAR_DELAY_SECONDS
+    except ValueError:
+        delay = -1.0
+    if not 0 <= delay <= MAX_CALENDAR_DELAY_SECONDS:
+        msg = f"{CALENDAR_DELAY_ENV_VAR} must be a number of seconds from 0 to 60"
+        raise ConfigurationError(msg)
+    return SlowCalendar(_team5_google(), delay)
+
+
 ISSUE_TRACKERS: dict[str, Callable[[], IssueProvider]] = {
     "team4": _team4_trello,
     "fake": InMemoryIssueTracker,
@@ -90,6 +110,7 @@ CALENDARS: dict[str, Callable[[], CalendarService]] = {
     "team5": _team5_google,
     "fake": InMemoryCalendar,
     FAILING_IMPL: FailingCalendar,
+    SLOW_IMPL: _slow_google,
 }
 
 
@@ -98,8 +119,8 @@ def _choice(env_var: str, choices: Mapping[str, Callable[[], object]]) -> str:
     if name not in choices:
         msg = f"{env_var}: unknown implementation {name!r}; use one of {sorted(choices)}"
         raise ConfigurationError(msg)
-    if name == FAILING_IMPL and os.environ.get("K_SERVICE") == DEMO_SERVICE:
-        msg = f"{env_var}={FAILING_IMPL} is never allowed on {DEMO_SERVICE}"
+    if name in CONTROLLED_IMPLS and os.environ.get("K_SERVICE") == DEMO_SERVICE:
+        msg = f"{env_var}={name} is never allowed on {DEMO_SERVICE}"
         raise ConfigurationError(msg)
     return name
 
