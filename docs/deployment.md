@@ -96,6 +96,10 @@ Then check it took effect: `POST /proposals/{id}/execute` with a signed-in sessi
 
 The next pipeline release builds on the service's current settings, so it keeps executions off. **To turn them back on,** move traffic back to the release that was serving (`--to-tags=rel-<sha>=100`; its revision still has executions on), then remove the setting from the template so later releases have it on too: `gcloud run services update "$SERVICE" --region="$REGION" --remove-env-vars=EXECUTION` (the revision it makes gets no traffic; leave it so), or take the environment out of `execution_disabled` and apply.
 
+**Then remove the `paused` tag:** `gcloud run services update-traffic "$SERVICE" --region="$REGION" --remove-tags=paused`. With no traffic, the paused revision is still reachable at its own URL (`https://paused---<service URL>`) for as long as it has a tag. Removing the tag makes that URL answer 404; nothing that serves traffic changes. Use the tag of the release that is serving **when you resume**: a release that deployed during the pause has a newer tag than the one you paused.
+
+**Drill record (#102), Nov 28, 2026, on `test`.** A `paused` revision built from the serving image, with `EXECUTION=disabled` and, for the check only, `DEV_SIGN_IN=enabled`, served 100%. An approved one-card proposal answered `503 execution_disabled` and stayed `approved` with no outcomes, and reading it still worked. Traffic went back to the release, and both settings were removed from the template. The `paused` tag was then removed, and its URL answered 404.
+
 ### The startup check
 
 Before the server starts, `main.py` calls `check_configuration()` in `cloud_storage_service.app`. If a credential is missing, the process prints one line to stderr and exits with status 1, before it accepts any request:
