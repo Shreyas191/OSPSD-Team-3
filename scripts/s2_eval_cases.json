@@ -1,0 +1,35 @@
+{
+  "about": "S2 task evaluation (#105) with synthetic syllabi and labeled calendar/board deltas.",
+  "cases": [
+    {
+      "id": "unclear-date",
+      "course": "CS-GY 5010 Algorithms",
+      "zone": "America/New_York",
+      "request": "Set up my CS-GY 5010 Algorithms course from the syllabus.",
+      "text": "CS-GY 5010 Algorithms, Spring 2027. All times are Eastern. Graded work: Quiz 1 is on March 4, 2027, 2:00–2:30 PM. The midterm is either March 11 or March 18, 2027 (section date to be confirmed), 2:00–3:30 PM.",
+      "answer": "My section's midterm is March 18, 2027, 2:00–3:30 PM Eastern.",
+      "before": [],
+      "expected": [
+        {"keyword": "quiz 1", "date": "2027-03-04", "start": "14:00", "end": "14:30"},
+        {"keyword": "midterm", "date": "2027-03-18", "start": "14:00", "end": "15:30"}
+      ]
+    },
+    {
+      "id": "revised-syllabus",
+      "course": "CS-GY 5020 Systems",
+      "zone": "America/New_York",
+      "request": "I replaced the CS-GY 5020 Systems syllabus with the revised version. Bring my calendar and board up to date.",
+      "text": "Revised syllabus for CS-GY 5020 Systems, Spring 2027. All times are Eastern. Complete graded schedule: Midterm moved from March 11 to March 18, 2027, 2:00–3:30 PM. Lab quiz added on April 8, 2027, 2:00–2:30 PM. The March 25 review quiz was canceled and removed. Final exam remains May 6, 2027, 2:00–4:00 PM.",
+      "before": [
+        {"keyword": "midterm", "date": "2027-03-11", "start": "14:00", "end": "15:30"},
+        {"keyword": "review quiz", "date": "2027-03-25", "start": "14:00", "end": "14:30"},
+        {"keyword": "final exam", "date": "2027-05-06", "start": "14:00", "end": "16:00"}
+      ],
+      "expected": [
+        {"keyword": "midterm", "date": "2027-03-18", "start": "14:00", "end": "15:30"},
+        {"keyword": "lab quiz", "date": "2027-04-08", "start": "14:00", "end": "14:30"},
+        {"keyword": "final exam", "date": "2027-05-06", "start": "14:00", "end": "16:00"}
+      ]
+    }
+  ]
+}
