@@ -1,10 +1,11 @@
 """Connecting a person's own Dropbox to Course Autopilot (#99).
 
 The Course Autopilot API service runs this OAuth flow for each person, with PKCE. It uses
-the service's Dropbox app (``DROPBOX_APP_KEY`` / ``DROPBOX_APP_SECRET``), which has **App
-folder** access, so a person's token can only reach ``/Apps/<our app>/`` in their Dropbox
-(DESIGN.md T11). The redirect URI is ``DROPBOX_CONNECT_REDIRECT_URI``. All three are read in
-:mod:`dropbox_client_impl.auth`, like every other Dropbox credential.
+its own Dropbox app (``DROPBOX_CONNECT_APP_KEY``), separate from the one the service's own
+storage uses. That app has **App folder** access, so a person's token can only reach
+``/Apps/<our app>/`` in their Dropbox (DESIGN.md T11). The redirect URI is
+``DROPBOX_CONNECT_REDIRECT_URI``. Both are read in :mod:`dropbox_client_impl.auth`, like every
+other Dropbox credential.
 
 - :func:`authorization_url`: where to send the browser, for a ``state`` and PKCE challenge.
 - :func:`exchange_code`: the code and verifier for a refresh token and the account's email.
@@ -64,7 +65,6 @@ def _sdk(settings: ConnectSettings, refresh_token: str) -> dropbox.Dropbox:
     return dropbox.Dropbox(
         oauth2_refresh_token=refresh_token,
         app_key=settings.app_key,
-        app_secret=settings.app_secret,
         timeout=REQUEST_TIMEOUT_SECONDS,
     )
 

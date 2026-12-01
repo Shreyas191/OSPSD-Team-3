@@ -6,7 +6,9 @@ provider or database; pages get their data from the agent and API services over 
 
 Deployed as `course-web-<env>` by OpenTofu (`infra/web.tf`) and the pipeline
 (`scripts/deploy_web.sh`). So far it has the start page, Google sign-in and sign-out, and the
-signed-in course list (#95, first slice). Until the person's Dropbox is connected and usable,
+signed-in course list (#95, first slice). `/getting-started` (#107), linked from every page's
+footer, takes a new user from sign-in to a finished first course (S1) and says what to do when
+a step fails. Until the person's Dropbox is connected and usable,
 the signed-in page says what to connect and links to `/connections`, where the person
 connects, reconnects or disconnects Dropbox, Google Calendar and Trello, and chooses the
 Trello list their cards go to.
@@ -20,7 +22,11 @@ not the agent's tool calls, and links a reply that prepared changes to `/proposa
 The proposal page shows every change exactly as stored: the event's time in the zone the
 change states, the card, and the document's full text. Approving sends the `changes_hash` the
 page showed, so changed content is never approved, then makes the changes and shows each
-one's outcome. Unchecking some changes approves nothing: that proposal is rejected and a new
+one's outcome. A change that removes or changes something names it, as its provider reports it
+now (`GET /courses/<course>/plan`, only while the proposal is pending): the model can be misled
+into proposing a removal, and the person's review is what stops it. Removals are set apart and
+start unchecked; with none of a proposal's changes checked, nothing is approved and it stays
+open. Unchecking some changes approves nothing: that proposal is rejected and a new
 one with the kept changes is shown for review (made before the old one is rejected, and in the
 same conversation: the chat's link carries `?conversation=<id>`, since the API's proposal
 doesn't name it). A failed proposal can be retried, and so can one left running by a run that

@@ -37,9 +37,12 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; }
 .notice { border-left: 3px solid currentColor; padding-left: 0.75rem; }
 ul.changes { list-style: none; padding: 0; }
 ul.changes li { border-top: 1px solid var(--line); padding: 0.5rem 0; }
+ul.changes li.removal { border-left: 3px solid currentColor; padding-left: 0.75rem; }
 ul.changes span { margin-right: 0.5rem; }
 .action { font-weight: 600; }
 .course, .detail, .when { color: var(--muted); }
 .outcome { display: inline-block; font-weight: 600; }
 .outcome.failed, .outcome.uncertain { text-decoration: underline; }
 form.resolve { margin: 0.5rem 0 0 1rem; }
+dt { font-weight: 600; margin-top: 0.75rem; }
+dd { margin: 0.25rem 0 0 1rem; }
