@@ -43,6 +43,7 @@ nav:
   - 'Database Backup (HW3)': 'database-backup.md'
   - 'Launch Readiness (HW3)': 'readiness.md'
   - 'Failure Analysis (HW3)': 'failure-analysis.md'
+  - 'Product Brief (HW3)': 'product-brief.md'
   - 'Assumption Tests (HW3)': 'assumption-tests.md'
   - 'Rollout and Recovery (HW3)': 'rollout.md'
   - 'Acceptable Use (HW3)': 'acceptable-use.md'
