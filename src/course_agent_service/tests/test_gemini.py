@@ -10,7 +10,7 @@ import pytest
 from google import genai
 from google.genai import errors, types
 
-from course_agent_service.gemini import GeminiModel
+from course_agent_service.gemini import CALL_TIMEOUT_SECONDS, GeminiModel
 from course_agent_service.model import Message, ModelError, ToolCall, ToolSpec
 
 TOOL = ToolSpec(
@@ -317,6 +317,27 @@ def test_a_connection_dropped_under_the_real_sdk_is_a_model_error() -> None:
         model.complete(system="", messages=[Message(role="user", text="x")], tools=[])
 
     assert caught.value.retryable is True
+
+
+def test_a_stalled_call_times_out(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The client built from the key gives each call a time limit, and one that stalls fails."""
+    limits: list[dict[str, float | None]] = []
+
+    def stall(_transport: httpx.HTTPTransport, request: httpx.Request) -> httpx.Response:
+        limits.append(request.extensions["timeout"])
+        assert request.extensions["timeout"]["read"] is not None, "this call would never end"
+        msg = "The read operation timed out"
+        raise httpx.ReadTimeout(msg, request=request)
+
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", stall)
+    model = GeminiModel(api_key="test-key-not-real", model_name="gemini-test")
+
+    with pytest.raises(ModelError) as caught:
+        model.complete(system="", messages=[Message(role="user", text="x")], tools=[])
+
+    assert caught.value.retryable is True
+    assert len(limits) == 1  # the SDK doesn't try again by itself
+    assert limits[0]["read"] == CALL_TIMEOUT_SECONDS
 
 
 def test_without_an_injected_client_the_sdk_client_is_built_from_the_key() -> None:

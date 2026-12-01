@@ -18,6 +18,11 @@ from course_agent_service.model import Message, ModelError, ModelReply, ToolCall
 # HTTP statuses after which a later retry may succeed: rate limits and server errors.
 _RETRYABLE_STATUSES = frozenset({408, 429, 500, 502, 503, 504})
 
+# How long one call may stall: the SDK also sends it to Gemini as the request's deadline. Its
+# default is no timeout, and the loop checks its own limit only between calls, so a stalled
+# call would hold the turn until Cloud Run cut it off. A normal call takes a few seconds.
+CALL_TIMEOUT_SECONDS = 30
+
 
 class _Models(Protocol):
     def generate_content(
@@ -42,7 +47,10 @@ class GeminiModel:
         if client is None:
             from google import genai  # noqa: PLC0415 (only built when no client is injected)
 
-            client = genai.Client(api_key=api_key)
+            client = genai.Client(
+                api_key=api_key,
+                http_options=types.HttpOptions(timeout=CALL_TIMEOUT_SECONDS * 1000),
+            )
         self._client = client
         self.model_name = model_name
 
