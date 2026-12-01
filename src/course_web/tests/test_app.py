@@ -80,3 +80,4 @@ def test_the_getting_started_page_states_the_limits_and_what_is_shared() -> None
     assert "after 7 days for Google Calendar" in text
     assert "first 20,000 characters of each file" in text
     assert "Files over 10 MB can't be read" in text
+    assert "starts <strong>unchecked</strong>" in text
