@@ -89,6 +89,7 @@ What the pipeline checks before a revision gets traffic. The signed-in rows run 
 **How the signed-in check works** ([`scripts/smoke_check.py`](https://github.com/Shreyas191/OSPSD-Team-3/blob/hw2/scripts/smoke_check.py), run by [`scripts/smoke_signed_in.sh`](https://github.com/Shreyas191/OSPSD-Team-3/blob/hw2/scripts/smoke_signed_in.sh) from each deploy script), the same on `test` and `demo`. There is no shortcut sign-in, since dev sign-in is never on `demo`:
 
 - **A smoke user** with its own Google, Dropbox and Trello test accounts signs in once through the interface, the real way.
+- **Apply `infra/smoke.tf` first.** Each deploy script runs this check, so the secret and the deployer's access to it must exist before the check is merged. Without access, Secret Manager answers the deployer `PERMISSION_DENIED` even for a secret that doesn't exist, and the check fails the deploy. With access and no version yet, it answers `NOT_FOUND`, and the check skips.
 - **Its session token** goes into Secret Manager as `smoke-session-<env>`, readable only by the deployer (`infra/smoke.tf`, which shows the command). The token is the `ca_session` cookie's value after signing in. The smoke user's Dropbox needs `Apps/Course Autopilot/Course Autopilot/Smoke Test/` with any readable file in it: the first `Course Autopilot` is the folder of the App folder app people connect to (#155), the second is where the API looks for courses.
 - **A session ends after 24 hours idle or 7 days in all.** So whoever is on duty keeps it alive with one call at the start of the day (`GET /auth/me` with it). That step goes into the runbook along with the smoke check.
 - **On Dec 1,** someone signs in as the smoke user again and reconnects its Calendar, which covers launch week. The Google OAuth app is in Testing mode, where refresh tokens expire after 7 days, so the Calendar connection lapses weekly too.
@@ -109,6 +110,7 @@ After each deploy, before traffic moves, the smoke check:
 | Google Calendar needs reconnecting | `/connections` reads `needs_attention`; or it still reads `connected` and making the event fails with "Reconnect Google Calendar" (the weekly Testing-mode lapse shows only when the token is used) | the calendar round trip |
 | Executions paused (`EXECUTION=disabled`, [Pausing executions](deployment.md#pausing-executions)) | running the proposal answers `503 execution_disabled`; the approved smoke proposal stays unrun | the calendar round trip |
 | The assistant turned off (`MODEL_PROVIDER=disabled`) | `503 assistant_disabled` | the turn |
+| The assistant full (every running and queued place taken) | `429 assistant_busy` | the turn |
 | Gemini down, or an empty reply | the turn ends `model_unavailable` or `empty_reply`, and again when sent once more | the turn |
 | The smoke user's daily model limit | the turn is refused (`429 daily_limit_reached`), or ends `daily_limit` partway | the turn |
 | No smoke session stored yet | `smoke-session-<env>` has no version (gcloud says `NOT_FOUND`) | every signed-in step |

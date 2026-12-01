@@ -25,6 +25,7 @@ if ! session="$(gcloud secrets versions access latest --secret="smoke-session-${
   fi
   echo "error: couldn't read smoke-session-${env}, so the signed-in smoke check can't run:" >&2
   sed 's/^/  /' "${errors}" >&2  # gcloud's message only; the secret was not read
+  echo "If smoke-session-${env} or the deployer's access to it doesn't exist yet, apply infra/smoke.tf (docs/rollout.md, section 3)." >&2
   exit 1
 fi
 if [ -z "${session}" ]; then

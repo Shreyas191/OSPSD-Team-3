@@ -22,7 +22,7 @@ Some states are **warnings**, not failures: the check skips what needs them and 
 they can't block the release that fixes an incident. They are an expired smoke session; a
 Calendar connection that needs reconnecting, whether ``/connections`` says so or Google only
 refuses when the event is made; executions paused (``503 execution_disabled``); the assistant
-turned off (``503 assistant_disabled``); the model unreachable or replying with nothing, after
+turned off (``503 assistant_disabled``) or full (``429 assistant_busy``); the model unreachable or replying with nothing, after
 one retry; and the smoke user's daily model limit, whether the turn is refused (``429``) or
 ends on it. Anything else that's wrong is a failure.
 
@@ -222,6 +222,9 @@ class SmokeCheck:
         code = _code(turn)
         if code == "assistant_disabled":
             self._note(step, WARN, "the assistant is turned off on this service (MODEL_PROVIDER); skipped")
+            return
+        if turn.status_code == httpx.codes.TOO_MANY_REQUESTS and code == "assistant_busy":
+            self._note(step, WARN, "the assistant is full (429 assistant_busy: every place taken); skipped")
             return
         if turn.status_code == httpx.codes.TOO_MANY_REQUESTS and "daily_limit" in code:
             self._note(step, WARN, "the smoke user's daily model limit is used up; skipped")

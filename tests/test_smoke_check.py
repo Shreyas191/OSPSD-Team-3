@@ -346,6 +346,23 @@ def test_the_assistant_turned_off_warns(world: World) -> None:
     assert statuses(results)["calendar round trip"] == PASS
 
 
+def test_a_full_assistant_warns(world: World) -> None:
+    """Every place taken answers 429 assistant_busy: students are busy, not the release broken."""
+    world.connect(*ALL)
+
+    def full() -> None:
+        raise agent_app.AssistantBusyError
+
+    agent_app.app.dependency_overrides[agent_app.get_model] = full
+
+    results = world.check().run()
+
+    turn = next(r for r in results if r.step == "agent turn")
+    assert turn.status == WARN
+    assert "assistant_busy" in turn.detail
+    assert statuses(results)["calendar round trip"] == PASS
+
+
 @pytest.mark.parametrize(
     ("script", "status"),
     [
