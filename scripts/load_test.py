@@ -16,7 +16,9 @@ key scenario S1 the way a student does, timing every request:
 
 Then two safety checks that must find nothing: **running the proposal again** must not add a
 single record (no duplicate writes on retry), and **another user** asking for the proposal
-must get ``404`` (isolation).
+must get ``404`` (isolation). Each check counts only when it could be made: the duplicate
+check needs a first run that ended ``done`` and both plan reads, and only a ``200`` for the
+other user is a leak. Checks that couldn't be made are counted as such.
 
 Phases:
 
@@ -26,14 +28,17 @@ Phases:
 - ``burst``: every user starts one setup within ``--burst-seconds`` (default 10).
 - ``slow``: as ``steady``; run it while the API's calendar is ``CALENDAR_IMPL=slow``.
 
-Afterwards every event and card a setup made is removed through a delete proposal, and each
-course folder is deleted, unless ``--keep``. Clean-up happens after the measured window, so
-it doesn't count in the results.
+Under load, any request may fail, time out or answer something other than JSON. That is a
+result: it is recorded as a sample, it ends only that setup, and the others go on. The
+results are printed (and saved with ``--out``) **before** clean-up, so a failing clean-up
+can't lose them. Afterwards every event and card a setup made is removed through a delete
+proposal, and each course folder is deleted, unless ``--keep``.
 
 The syllabi and the answers to the assistant's questions are the labelled S1 evaluation cases
-(``scripts/s1_eval_cases.json``). It prints a table per operation (count, errors, p50, p95,
-max) and the safety counts, and ``--out`` saves every sample as JSON. Exit status 1 when a
-safety check found something; slow or failed requests are results, not a failed run.
+(``scripts/s1_eval_cases.json``). The report gives, per operation, the count, what wasn't OK,
+and p50, p95 and max **of the OK requests only**; then the unexpected-error rate, the
+deliberate rejections, the setups and the safety counts. Exit status 1 when a safety check
+found something; slow or failed requests are results, not a failed run.
 """
 
 # ruff: noqa: T201, INP001 - a command-line script, not part of a package
@@ -61,8 +66,15 @@ MAX_ANSWERS = 2
 COURSE_ROOT = "/Course Autopilot"
 TIMEOUT_SECONDS = 120  # a turn may queue for 60 s, then run for 60 s
 CLEANUP_CONCURRENCY = 4
+# A turn that answers 200 but ends on one of these didn't do what the student asked. The
+# readiness record counts them as failed turns, so they are "not ok" here.
+TURN_OK = frozenset({"replied", "proposal_ready"})
+# Refusals the services make on purpose when they're full or a limit is reached. They are
+# reported apart from unexpected errors.
+DELIBERATE = ("429", "503 assistant_busy", "503 service_busy")
 
 Upload = Callable[[str, str, bytes], Awaitable[None]]  # course, file name, content
+Judge = Callable[[httpx.Response], str | None]  # an outcome other than the status's, or None
 
 
 def request_text(course: str) -> str:
@@ -78,7 +90,7 @@ class Sample:
     user: int
     started: float  # seconds since the run began
     seconds: float
-    outcome: str  # "ok", or the HTTP status and error code
+    outcome: str  # "ok", the HTTP status and error code, "timeout", or the transport error
 
 
 @dataclass
@@ -95,10 +107,16 @@ class Setup:
     proposal_id: str = ""
     final_status: str = ""
     expected_records: int = 0
-    found_records: int = 0
+    found_records: int | None = None  # None: the plan couldn't be read
     duplicates_on_retry: int = 0
+    duplicate_check: str = ""  # "checked", or why it couldn't be made
     seen_by_another_user: bool = False
+    isolation_check: str = ""  # "checked", or why it couldn't be made
     error: str = ""
+
+
+class StepFailedError(Exception):
+    """A request in a setup didn't succeed, so the setup stops; the sample says how."""
 
 
 @dataclass
@@ -115,24 +133,61 @@ class Recorder:
         user: int,
         call: Awaitable[httpx.Response],
         ok: tuple[int, ...] = (200, 201, 204),
+        judge: Judge | None = None,
     ) -> httpx.Response:
-        """Await ``call``, record how long it took and whether it got an ``ok`` status."""
+        """Await ``call`` and record how long it took and how it ended.
+
+        A timeout or a transport error is recorded too, then raised.
+        """
         started = time.monotonic()
-        response = await call
+        try:
+            response = await call
+        except httpx.TimeoutException:
+            self._add(op, user, started, "timeout")
+            raise
+        except httpx.HTTPError as e:
+            self._add(op, user, started, type(e).__name__)
+            raise
         outcome = "ok" if response.status_code in ok else _outcome(response)
+        if outcome == "ok" and judge is not None:
+            outcome = judge(response) or "ok"
+        self._add(op, user, started, outcome)
+        return response
+
+    def _add(self, op: str, user: int, started: float, outcome: str) -> None:
         self.samples.append(
             Sample(op, user, round(started - self.t0, 3), round(time.monotonic() - started, 3), outcome),
         )
-        return response
 
 
-def _outcome(response: httpx.Response) -> str:
+def body_of(response: httpx.Response) -> dict[str, Any] | None:
+    """Return the response's JSON object, or None if it isn't one (an HTML 504, say)."""
     try:
         body = response.json()
     except ValueError:
-        return str(response.status_code)
-    code = body.get("error", {}).get("code", "") if isinstance(body, dict) else ""
+        return None
+    return body if isinstance(body, dict) else None
+
+
+def _outcome(response: httpx.Response) -> str:
+    body = body_of(response) or {}
+    error = body.get("error")
+    code = error.get("code", "") if isinstance(error, dict) else ""
     return f"{response.status_code} {code}".strip()
+
+
+def _turn_judge(response: httpx.Response) -> str | None:
+    stop = str((body_of(response) or {}).get("stop_reason", ""))
+    return None if stop in TURN_OK else f"{response.status_code} {stop or 'no stop reason'}"
+
+
+def _expect(response: httpx.Response, step: str, *statuses: int) -> dict[str, Any]:
+    """Return the body of a response with one of ``statuses``; otherwise stop the setup."""
+    body = body_of(response)
+    if response.status_code not in (statuses or (200,)) or body is None:
+        msg = f"{step}: {_outcome(response)}"
+        raise StepFailedError(msg)
+    return body
 
 
 class VirtualUser:
@@ -154,7 +209,10 @@ class VirtualUser:
         self.intruder = {"X-Dev-User": f"load-{run_id}-intruder"}
 
     async def setup_course(self, k: int) -> Setup:
-        """Set up one new course from a syllabus, then run the safety checks."""
+        """Set up one new course from a syllabus, then run the safety checks.
+
+        Whatever goes wrong ends this setup only, and is kept in ``error``.
+        """
         case = CASES[(self.n + k) % len(CASES)]
         course = f"{case['course']} {self.run_id}-{self.n:02d}{k}"
         setup = Setup(self.n, course, case["id"], started=round(time.monotonic() - self.rec.t0, 3))
@@ -162,7 +220,9 @@ class VirtualUser:
         started = time.monotonic()
         try:
             await self._play(setup, case)
-        except httpx.HTTPError as e:
+        except StepFailedError as e:
+            setup.error = str(e)
+        except Exception as e:  # noqa: BLE001 (one setup's failure must not end the run)
             setup.error = type(e).__name__
         setup.seconds = round(time.monotonic() - started, 3)
         return setup
@@ -175,18 +235,18 @@ class VirtualUser:
             self.n,
             self.agent.post("/conversations", json={}, headers=self.who),
         )
-        if made.status_code != httpx.codes.CREATED:
-            setup.error = "no conversation"
-            return
-        cid = made.json()["id"]
+        cid = _expect(made, "start conversation", 201)["id"]
         for text in [request_text(setup.course)] + [case["answer"]] * MAX_ANSWERS:
             turn = await self.rec.timed(
                 "agent turn",
                 self.n,
                 self.agent.post(f"/conversations/{cid}/turns", json={"text": text}, headers=self.who),
+                judge=_turn_judge,
             )
-            body = turn.json() if turn.headers.get("content-type", "").startswith("application/json") else {}
-            setup.stop_reasons.append(str(body.get("stop_reason") or _outcome(turn)))
+            body = body_of(turn) if turn.status_code == httpx.codes.OK else None
+            setup.stop_reasons.append(str(body.get("stop_reason")) if body else _outcome(turn))
+            if body is None:
+                return
             setup.waited_ms.append(int(body.get("waited_ms", 0)))
             if body.get("proposal_id"):
                 setup.proposal_id = str(body["proposal_id"])
@@ -199,9 +259,9 @@ class VirtualUser:
     async def _approve_run_and_check(self, setup: Setup) -> None:
         pid = setup.proposal_id
         view = await self.rec.timed("view proposal", self.n, self.api.get(f"/proposals/{pid}", headers=self.who))
-        proposal = view.json()
-        setup.expected_records = sum(c["op"] in {"create_event", "create_issue"} for c in proposal["changes"])
-        await self.rec.timed(
+        proposal = _expect(view, "view proposal")
+        setup.expected_records = sum(c.get("op") in {"create_event", "create_issue"} for c in proposal["changes"])
+        approved = await self.rec.timed(
             "approve",
             self.n,
             self.api.post(
@@ -210,8 +270,10 @@ class VirtualUser:
                 headers=self.who,
             ),
         )
+        _expect(approved, "approve")
         ran = await self.rec.timed("execute", self.n, self.api.post(f"/proposals/{pid}/execute", headers=self.who))
-        setup.final_status = str(ran.json().get("status", _outcome(ran)))
+        ran_body = body_of(ran)
+        setup.final_status = str(ran_body.get("status", "")) if ran.status_code == httpx.codes.OK and ran_body else _outcome(ran)
         setup.found_records = await self._records(setup.course)
         # Safety: running it again adds nothing, and nobody else can see it.
         await self.rec.timed(
@@ -220,40 +282,68 @@ class VirtualUser:
             self.api.post(f"/proposals/{pid}/execute", headers=self.who),
             ok=(200, 409),
         )
-        setup.duplicates_on_retry = max(0, await self._records(setup.course) - setup.found_records)
+        await self._check_duplicates(setup)
+        await self._check_isolation(setup)
+
+    async def _check_duplicates(self, setup: Setup) -> None:
+        """Compare the plan before and after the retry, only when both say something."""
+        if setup.final_status != "done":
+            # A retry that finishes a partial run adds records; that isn't a duplicate.
+            setup.duplicate_check = f"skipped: first run ended {setup.final_status or 'unknown'}"
+            return
+        after = await self._records(setup.course)
+        if setup.found_records is None or after is None:
+            setup.duplicate_check = "skipped: a plan read failed"
+            return
+        setup.duplicate_check = "checked"
+        setup.duplicates_on_retry = max(0, after - setup.found_records)
+
+    async def _check_isolation(self, setup: Setup) -> None:
+        """Ask for the proposal as another user: 404 is right, 200 a leak, anything else unknown."""
         other = await self.rec.timed(
             "another user's proposal",
             self.n,
-            self.api.get(f"/proposals/{pid}", headers=self.intruder),
+            self.api.get(f"/proposals/{setup.proposal_id}", headers=self.intruder),
             ok=(404,),
         )
-        setup.seen_by_another_user = other.status_code != httpx.codes.NOT_FOUND
+        if other.status_code in {httpx.codes.OK, httpx.codes.NOT_FOUND}:
+            setup.isolation_check = "checked"
+            setup.seen_by_another_user = other.status_code == httpx.codes.OK
+        else:
+            setup.isolation_check = f"skipped: {_outcome(other)}"
 
-    async def _records(self, course: str) -> int:
+    async def _records(self, course: str) -> int | None:
+        """Count the course's events and cards in its plan, or None if it couldn't be read."""
         plan = await self.rec.timed("course plan", self.n, self.api.get(f"/courses/{course}/plan", headers=self.who))
-        if plan.status_code != httpx.codes.OK:
-            return 0
-        return sum(i["kind"] in {"event", "issue"} and i["available"] for i in plan.json()["items"])
+        body = body_of(plan) if plan.status_code == httpx.codes.OK else None
+        if body is None:
+            return None
+        return sum(i.get("kind") in {"event", "issue"} and bool(i.get("available")) for i in body.get("items", []))
 
     async def clean_up(self, course: str) -> str:
         """Remove the course's events and cards through a delete proposal; return what failed."""
         plan = await self.api.get(f"/courses/{course}/plan", headers=self.who)
-        if plan.status_code != httpx.codes.OK:
-            return f"plan {plan.status_code}"
+        items = (body_of(plan) or {}).get("items") if plan.status_code == httpx.codes.OK else None
+        if items is None:
+            return f"plan {_outcome(plan)}"
         op = {"event": ("delete_event", "event_id"), "issue": ("delete_issue", "issue_id")}
-        changes = [
-            {"op": op[i["kind"]][0], "course": course, op[i["kind"]][1]: i["id"]} for i in plan.json()["items"] if i["kind"] in op
-        ]
+        changes = [{"op": op[i["kind"]][0], "course": course, op[i["kind"]][1]: i["id"]} for i in items if i.get("kind") in op]
         if not changes:
             return ""
-        made = (await self.api.post("/proposals", json={"changes": changes}, headers=self.who)).json()
-        await self.api.post(
+        made_response = await self.api.post("/proposals", json={"changes": changes}, headers=self.who)
+        made = body_of(made_response)
+        if made_response.status_code != httpx.codes.CREATED or made is None:
+            return f"delete proposal {_outcome(made_response)}"
+        approved = await self.api.post(
             f"/proposals/{made['id']}/approve",
             json={"changes_hash": made["changes_hash"]},
             headers=self.who,
         )
-        ran = (await self.api.post(f"/proposals/{made['id']}/execute", headers=self.who)).json()
-        return "" if ran.get("status") == "done" else f"delete proposal {ran.get('status')}"
+        if approved.status_code != httpx.codes.OK:
+            return f"approve {_outcome(approved)}"
+        ran = await self.api.post(f"/proposals/{made['id']}/execute", headers=self.who)
+        status = (body_of(ran) or {}).get("status") if ran.status_code == httpx.codes.OK else None
+        return "" if status == "done" else f"delete proposal {status or _outcome(ran)}"
 
 
 async def run_phase(
@@ -281,7 +371,9 @@ async def run_phase(
             k += 1
 
     play = burst if phase == "burst" else steady
-    await asyncio.gather(*(play(u) for u in users))
+    # setup_course keeps its own failures; return_exceptions is the backstop, so that one
+    # user's bug can't cancel the others.
+    await asyncio.gather(*(play(u) for u in users), return_exceptions=True)
 
 
 def _percentile(values: list[float], q: int) -> float:
@@ -290,24 +382,45 @@ def _percentile(values: list[float], q: int) -> float:
     return statistics.quantiles(values, n=100, method="inclusive")[q - 1]
 
 
+def _is_deliberate(outcome: str) -> bool:
+    return outcome.startswith(DELIBERATE)
+
+
+def _is_unexpected(outcome: str) -> bool:
+    """Return whether this is a server error, a timeout or a transport error, not a refusal."""
+    return not _is_deliberate(outcome) and (outcome[:1] == "5" or not outcome[:1].isdigit()) and outcome != "ok"
+
+
 def report(rec: Recorder) -> dict[str, Any]:
     """Summarise the run: each operation's latency and errors, the setups and the safety checks."""
     ops: dict[str, Any] = {}
     for op in dict.fromkeys(s.op for s in rec.samples):
         mine = [s for s in rec.samples if s.op == op]
-        seconds = sorted(s.seconds for s in mine)
+        seconds = sorted(s.seconds for s in mine if s.outcome == "ok")
         ops[op] = {
             "count": len(mine),
+            "ok": len(seconds),
             "not ok": dict(Counter(s.outcome for s in mine if s.outcome != "ok")),
-            "p50": round(statistics.median(seconds), 3),
-            "p95": round(_percentile(seconds, 95), 3),
-            "max": seconds[-1],
+            # Over OK requests only: an instant 429 would otherwise pull the median down.
+            "p50": round(statistics.median(seconds), 3) if seconds else None,
+            "p95": round(_percentile(seconds, 95), 3) if seconds else None,
+            "max": seconds[-1] if seconds else None,
         }
+    outcomes = [s.outcome for s in rec.samples]
     setups = rec.setups
     waited = sorted(float(w) for s in setups for w in s.waited_ms)
     complete = [s for s in setups if s.final_status == "done" and s.found_records == s.expected_records]
+    turns = [s.outcome for s in rec.samples if s.op == "agent turn"]
     return {
         "operations": ops,
+        "requests": {
+            "total": len(outcomes),
+            "unexpected errors": sum(_is_unexpected(o) for o in outcomes),
+            "unexpected error %": round(100 * sum(_is_unexpected(o) for o in outcomes) / len(outcomes), 2) if outcomes else 0,
+            "timeouts": outcomes.count("timeout"),
+            "deliberate rejections": dict(Counter(o for o in outcomes if _is_deliberate(o))),
+            "turns that ended on a limit or failed": sum(o.startswith("200 ") for o in turns),
+        },
         "setups": {
             "started": len(setups),
             "proposed": sum(bool(s.proposal_id) for s in setups),
@@ -315,64 +428,95 @@ def report(rec: Recorder) -> dict[str, Any]:
             "all records found": len(complete),
             "seconds p50": round(statistics.median([s.seconds for s in setups]), 1) if setups else 0,
             "stop reasons": dict(Counter(r for s in setups for r in s.stop_reasons)),
-            "errors": dict(Counter(s.error for s in setups if s.error)),
+            "stopped by": dict(Counter(s.error for s in setups if s.error)),
         },
         "queue wait ms p95": round(_percentile(waited, 95)) if waited else 0,
         "safety": {
             "duplicate records on retry": sum(s.duplicates_on_retry for s in setups),
             "proposals another user could see": sum(s.seen_by_another_user for s in setups),
         },
+        "safety checks made": {
+            "duplicates": sum(s.duplicate_check == "checked" for s in setups),
+            "duplicates skipped": dict(Counter(s.duplicate_check for s in setups if s.duplicate_check.startswith("skipped"))),
+            "isolation": sum(s.isolation_check == "checked" for s in setups),
+            "isolation skipped": dict(Counter(s.isolation_check for s in setups if s.isolation_check.startswith("skipped"))),
+        },
     }
 
 
 def print_report(summary: dict[str, Any]) -> None:
     """Print the summary as Markdown tables."""
-    print("| Operation | Count | Not OK | p50 (s) | p95 (s) | Max (s) |")
-    print("|---|---|---|---|---|---|")
+    print("| Operation | Count | OK | Not OK | p50 (s) | p95 (s) | Max (s) |")
+    print("|---|---|---|---|---|---|---|")
     for op, r in summary["operations"].items():
         bad = ", ".join(f"{k}: {v}" for k, v in r["not ok"].items()) or "0"
-        print(f"| {op} | {r['count']} | {bad} | {r['p50']} | {r['p95']} | {r['max']} |")
-    print()
-    for k, v in summary["setups"].items():
-        print(f"- setups, {k}: {v}")
+        print(f"| {op} | {r['count']} | {r['ok']} | {bad} | {r['p50']} | {r['p95']} | {r['max']} |")
+    print("\nLatencies are of OK requests only.\n")
+    for section in ("requests", "setups", "safety checks made"):
+        for k, v in summary[section].items():
+            print(f"- {section}, {k}: {v}")
     print(f"- turns' queue wait, p95: {summary['queue wait ms p95']} ms")
     for k, v in summary["safety"].items():
         print(f"- **{k}: {v}**")
-    if "clean-up failures" in summary:
-        print(f"- clean-up failures: {summary['clean-up failures'] or 'none'}")
 
 
 async def clean_up(users: list[VirtualUser], rec: Recorder, api: httpx.AsyncClient) -> list[str]:
-    """Remove every setup's events, cards and course folder; return what couldn't be removed."""
+    """Remove every setup's events, cards and course folder; return what couldn't be removed.
+
+    A failure is noted and the rest go on.
+    """
     gate = asyncio.Semaphore(CLEANUP_CONCURRENCY)
     failed: list[str] = []
 
     async def one(s: Setup) -> None:
         async with gate:
-            why = await users[s.user].clean_up(s.course)
-            gone = await api.delete("/files", params={"path": f"{COURSE_ROOT}/{s.course}"})
-            if why or gone.status_code not in {204, 404}:
-                failed.append(f"{s.course}: {why or f'folder {gone.status_code}'}")
+            try:
+                why = await users[s.user].clean_up(s.course)
+                gone = await api.delete("/files", params={"path": f"{COURSE_ROOT}/{s.course}"})
+                if why or gone.status_code not in {204, 404}:
+                    failed.append(f"{s.course}: {why or f'folder {_outcome(gone)}'}")
+            except Exception as e:  # noqa: BLE001 (one course's clean-up must not stop the rest)
+                failed.append(f"{s.course}: {type(e).__name__}")
 
     await asyncio.gather(*(one(s) for s in rec.setups))
     return failed
 
 
-async def run(
+Measured = Callable[[Recorder, dict[str, Any]], None]
+
+
+async def run(  # noqa: PLR0913 (the services, the run's settings, and where results go)
     api: httpx.AsyncClient,
     agent: httpx.AsyncClient,
     upload: Upload,
     args: argparse.Namespace,
     run_id: str,
+    measured: Measured | None = None,
 ) -> tuple[Recorder, dict[str, Any]]:
-    """Run the phase, report on it, then clean up unless ``--keep``."""
+    """Run the phase and report on it, hand the results to ``measured``, then clean up."""
     rec = Recorder()
     users = [VirtualUser(n, run_id, api, agent, rec, upload) for n in range(args.users)]
     await run_phase(users, args.phase, args.minutes, args.pace, args.burst_seconds)
     summary = report(rec)
+    if measured is not None:
+        measured(rec, summary)
     if not args.keep:
         summary["clean-up failures"] = await clean_up(users, rec, api)
     return rec, summary
+
+
+def save(path: str, args: argparse.Namespace, run_id: str, rec: Recorder, summary: dict[str, Any]) -> None:
+    """Write the summary and every setup and sample as JSON."""
+    result = {
+        "run": run_id,
+        "phase": args.phase,
+        "users": args.users,
+        "minutes": args.minutes,
+        "summary": summary,
+        "setups": [asdict(s) for s in rec.setups],
+        "samples": [asdict(s) for s in rec.samples],
+    }
+    Path(path).write_text(json.dumps(result, indent=2), encoding="utf-8")
 
 
 async def main_async(args: argparse.Namespace) -> int:
@@ -387,22 +531,24 @@ async def main_async(args: argparse.Namespace) -> int:
         async def upload(course: str, name: str, content: bytes) -> None:
             path = f"{COURSE_ROOT}/{course}/{name}"
             made = await api.post("/files", data={"path": path}, files={"file": (name, content)})
-            made.raise_for_status()
+            if made.status_code != httpx.codes.CREATED:
+                msg = f"upload: {_outcome(made)}"
+                raise StepFailedError(msg)
+
+        def measured(rec: Recorder, summary: dict[str, Any]) -> None:
+            # Printed and saved before clean-up, so a failing clean-up can't lose them.
+            print_report(summary)
+            if args.out:
+                save(args.out, args, run_id, rec, summary)
+            if not args.keep:
+                print("\nCleaning up...", file=sys.stderr)
 
         print(f"Run {run_id}: {args.phase}, {args.users} users", file=sys.stderr)
-        rec, summary = await run(api, agent, upload, args, run_id)
-    print_report(summary)
-    if args.out:
-        result = {
-            "run": run_id,
-            "phase": args.phase,
-            "users": args.users,
-            "minutes": args.minutes,
-            "summary": summary,
-            "setups": [asdict(s) for s in rec.setups],
-            "samples": [asdict(s) for s in rec.samples],
-        }
-        Path(args.out).write_text(json.dumps(result, indent=2), encoding="utf-8")
+        rec, summary = await run(api, agent, upload, args, run_id, measured)
+    if "clean-up failures" in summary:
+        print(f"- clean-up failures: {summary['clean-up failures'] or 'none'}")
+        if args.out:
+            save(args.out, args, run_id, rec, summary)
     return 1 if any(summary["safety"].values()) else 0
 
 
