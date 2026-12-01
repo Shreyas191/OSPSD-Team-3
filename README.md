@@ -71,7 +71,7 @@ $ curl -s "$B/files/metadata?path=/ospsd-tutorial/Docs/missing.txt"
 | test | <https://cloud-storage-service-test-gyesjhieva-uc.a.run.app> (Swagger UI at `/docs`) | every push to `hw2` |
 | demo | <https://cloud-storage-service-demo-gyesjhieva-uc.a.run.app> | every push to `hw2`, after the same release passed its smoke check on test |
 
-Both run on Google Cloud Run in project `ospsd-team3`, created with OpenTofu from [`infra/`](infra/). Each environment uses its own Dropbox app. The services don't authenticate callers, so treat anything stored there as public. Owner: Shreyas Kaldate. Teardown: Dec 18, 2026 ([`docs/teardown.md`](docs/teardown.md)).
+Both run on Google Cloud Run in project `ospsd-team3`, created with OpenTofu from [`infra/`](infra/). Both use the same Dropbox app and account, so they share their files ([#156](https://github.com/Shreyas191/OSPSD-Team-3/issues/156)). The services don't authenticate callers, so treat anything stored there as public. Owner: Shreyas Kaldate. Teardown: Dec 18, 2026 ([`docs/teardown.md`](docs/teardown.md)).
 
 ## Architectural Philosophy
 

@@ -184,13 +184,13 @@ These aren't part of the shared contract, and other teams' services may not have
 | `POST /files/rename` | JSON `path`, `new_name` | `200` file info | Stays in the same folder |
 | `POST /files/copy` | JSON `from_path`, `to_path` | `200` file info | The copy gets a new `id` |
 | `POST /folders/create` | JSON `remote_path` | `200` file info | |
-| `GET /files/search?q=&max_results=` | query | `200` array | Matches names across the whole app folder |
+| `GET /files/search?q=&max_results=` | query | `200` array | Matches names across the whole Dropbox the service is connected to |
 
 ### File-info object
 
 | Field | Type | Meaning |
 |---|---|---|
-| `id` | string | Opaque Dropbox ID. It stays the same across move, rename and replace; a copy gets a new one. Unique only within one Dropbox app folder. |
+| `id` | string | Opaque Dropbox ID. It stays the same across move, rename and replace; a copy gets a new one. Unique only within one Dropbox account. |
 | `name` | string | The last path segment |
 | `path` | string | Canonical path starting with `/` |
 | `size` | integer or null | Bytes; `null` for folders |
@@ -346,7 +346,7 @@ The service builds its storage client in `build_storage_client()` at startup. Mi
 
 The service never logs file contents, paths, query strings or headers. Quoted text in failure reasons is replaced with `…`. Cloud Run's own request log records full URLs, query strings included, and so contains paths; it is readable only by project members. Download responses return the file's bytes, and metadata responses include IDs and paths, by design.
 
-The service doesn't authenticate its callers: both Cloud Run services allow unauthenticated requests, and anyone with the URL can use the environment's Dropbox app folder. Each environment has its own Dropbox app, so test can't reach demo's files. This is accepted for coursework (see [Review](#review)).
+The service doesn't authenticate its callers: both Cloud Run services allow unauthenticated requests, and anyone with the URL can use the Dropbox account behind it. Both environments use the same app (Full Dropbox access) and the same account, so test and demo share their files, and either can reach the whole account ([#156](https://github.com/Shreyas191/OSPSD-Team-3/issues/156)). This is accepted for coursework (see [Review](#review)).
 
 ## Deployment as built
 
@@ -388,7 +388,7 @@ Measured from the project's own usage, Nov 5–11, 2026 (test was deployed from 
 | Owner | Responsibility |
 |---|---|
 | Shreyas Kaldate | Google Cloud project `ospsd-team3` and its billing account (his own card); the budget alert; `tofu apply` and `tofu destroy` |
-| Team 3 | The Dropbox apps for test and demo, which are outside OpenTofu |
+| Team 3 | The Dropbox app test and demo use (one app and account for both), which is outside OpenTofu |
 
 **Teardown: Dec 18, 2026**, after HW2 grades are returned, following [Teardown](teardown.md): `tofu destroy`, delete the state bucket, delete the Dropbox apps by hand, then delete the project. The CircleCI project stays, because HW1 uses it.
 
@@ -483,7 +483,7 @@ Each review states what the reviewer checked, for example "compared every route 
 - Replace can recreate a file deleted between its two Dropbox calls (Decision 1, question 7).
 - The 150 MB limit isn't tested against real Dropbox, and a partial folder delete is simulated only with a mock.
 - Dropbox treats paths that differ only in letter case as one file. The contract documents this, and we don't work around it.
-- The deployed services don't authenticate callers. Anyone with a URL can read and write that environment's Dropbox app folder until teardown on Dec 18.
+- The deployed services don't authenticate callers. Anyone with a URL can read and write the Dropbox account both environments use until teardown on Dec 18.
 
 **Scope of approval.** Approval accepts this design at the reviewed revision. It doesn't show that the implementation is correct; the conformance suite, the live tests and the release smoke check do that.
 

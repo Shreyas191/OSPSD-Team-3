@@ -3,7 +3,7 @@
 This page covers HW2 Milestone 3, item 2.4: removing everything the team created for the deployed service, and confirming nothing is still costing money.
 
 **When:** after HW2 grades are returned. The proposed date is **Dec 18, 2026** ([HW2 design, "Cost, ownership and teardown"](design-hw2.md#cost-ownership-and-teardown)).
-**Who:** the Google Cloud project owner, who also owns the Dropbox apps for `test` and `demo`.
+**Who:** the Google Cloud project owner, who also owns the Dropbox apps: OSPSD, which `test` and `demo` both use, and Course Autopilot, which people connect their own Dropbox to.
 **Status:** written on Nov 9 and updated on Nov 11, 2026 for the CircleCI sign-in (item 2.6). Not run yet: the infrastructure is live and in use. A teammate who did not write it must run it from this page alone and record any question they had to ask (see the last section).
 
 ## 1. Destroy what OpenTofu created
@@ -54,7 +54,8 @@ gcloud storage rm --recursive gs://<project-id>-tofu-state
 | What | How | Why it isn't in OpenTofu |
 |---|---|---|
 | CircleCI context `gcp-deploy` (empty; only lets the release jobs get a sign-in token) | CircleCI → Organization Settings → Contexts → delete `gcp-deploy` | CircleCI settings aren't managed by our OpenTofu code |
-| Dropbox apps for `test` and `demo` | Dropbox App Console → each app → Settings → Delete app. This also removes the app folders and all files in them. | Dropbox has no OpenTofu provider we use |
+| Files the services made in the shared Dropbox account | OSPSD has Full Dropbox access, so its files are in the account itself, not in an app folder, and deleting the app leaves them. Before deleting it, delete by hand `/Course Autopilot`, `/bug-reports`, and what checks left behind (`/conformance-…`, `/workflow-…`, `/slo-run-…`). The services didn't authenticate callers, so also check the account's recent files for anything else they wrote. | Dropbox has no OpenTofu provider we use |
+| The Dropbox apps (OSPSD, and Course Autopilot) | Dropbox App Console → each app → Settings → Delete app, which disables its credentials. | Dropbox has no OpenTofu provider we use |
 | Local credentials | `uv run python -m dropbox_client_impl logout`, then delete `.env` and `infra/terraform.tfvars` | They live only on each person's machine |
 
 Telemetry needs nothing here: logs, metrics, traces and the dashboard all live in the Google Cloud project, and step 4 deletes what step 1 left (stored log entries and traces).

@@ -116,7 +116,7 @@ The check confirms that the credentials are **present**, not that Dropbox **acce
 
 **Status: planned, not yet run.** This needs the team's Google Cloud project. Its owner is still to be named; see "Deployment tools" in the design document.
 
-Each environment uses its own Dropbox app, so the `test` service cannot reach the `demo` service's app folder. That gives six secrets:
+Each environment has its own three secrets. Today both hold the same app (OSPSD, Full Dropbox access) and the same Dropbox account, so `test` and `demo` read and write the same files ([#156](https://github.com/Shreyas191/OSPSD-Team-3/issues/156)). That gives six secrets:
 
 | Secret | Environment variable |
 |---|---|

@@ -1,6 +1,6 @@
 # Tutorial: Using the Cloud Storage Service
 
-This walks through every operation of the service against a real Dropbox app folder, using the vertical's shared routes. Each step gives the request, what we expect, and what actually came back.
+This walks through every operation of the service against a real Dropbox, using the vertical's shared routes. Each step gives the request, what we expect, and what actually came back.
 
 The steps run in order and build on each other. They work inside one scratch folder, `/ospsd-tutorial`, which the last step deletes, so the app folder ends up unchanged.
 
@@ -28,7 +28,7 @@ Run the service locally against your own Dropbox app:
    printf 'Q3 report, final version\n' > report-v2.txt   # 25 bytes
    ```
 
-To use the deployed test service instead, set `B=https://cloud-storage-service-test-gyesjhieva-uc.a.run.app`. It writes to the test environment's own Dropbox app, not yours.
+To use the deployed test service instead, set `B=https://cloud-storage-service-test-gyesjhieva-uc.a.run.app`. It writes to the Dropbox account the deployed services use (the same one for test and demo), not yours.
 
 ### How errors look
 
@@ -179,7 +179,7 @@ curl -s "$B/files?path=$T"
 curl -s "$B/files/search?q=report-copy&max_results=5"
 ```
 
-- **Expected:** `200`, with at most 5 matches from the whole app folder.
+- **Expected:** `200`, with at most 5 matches from the whole Dropbox the service is connected to.
 - **Actual:** `200`, one result: `"path":"/ospsd-tutorial/Archive/report-copy.txt"`.
 
 ---
