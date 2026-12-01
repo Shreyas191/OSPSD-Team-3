@@ -12,8 +12,9 @@
 # secret that has no value yet; the others answer 503 connections_not_configured.
 #
 # A provider is offered only when its return URL is set:
-#   - Dropbox: the API's own app (DROPBOX_APP_KEY / DROPBOX_APP_SECRET, App folder access),
-#     with this redirect URI added to the app in the Dropbox App Console.
+#   - Dropbox: the app key of an App folder app made for this (public: it appears in the
+#     browser's authorize URL; PKCE needs no secret), with this redirect URI added to it.
+#     Never the API's own app (DROPBOX_APP_KEY), which reaches a whole Dropbox.
 #   - Google Calendar: the sign-in OAuth client (sign_in.tf), with this redirect URI added
 #     to it. Setting it mounts the client's secrets even without sign-in.
 #   - Trello: the Power-Up's API key (public: it appears in the browser's authorize URL),
@@ -53,7 +54,8 @@ locals {
   connection_settings = {
     for env, c in var.connections : env => {
       for name, value in {
-        DROPBOX_CONNECT_REDIRECT_URI  = c.dropbox_redirect_uri
+        DROPBOX_CONNECT_APP_KEY       = c.dropbox_redirect_uri != "" ? c.dropbox_app_key : ""
+        DROPBOX_CONNECT_REDIRECT_URI  = c.dropbox_app_key != "" ? c.dropbox_redirect_uri : ""
         CALENDAR_CONNECT_REDIRECT_URI = c.calendar_redirect_uri
         TRELLO_CONNECT_API_KEY        = c.trello_return_url != "" ? c.trello_api_key : ""
         TRELLO_CONNECT_RETURN_URL     = c.trello_api_key != "" ? c.trello_return_url : ""
