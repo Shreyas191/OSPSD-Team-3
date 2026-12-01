@@ -38,11 +38,12 @@ from course_web.backend import (
     Api,
     BackendError,
     ChatEntry,
+    Plan,
     Proposal,
     TrelloList,
 )
 from course_web.config import Settings
-from course_web.views import STATUSES, change_views
+from course_web.views import REMOVALS, STATUSES, change_views, courses_to_look_up
 
 logger = logging.getLogger(__name__)
 
@@ -682,6 +683,8 @@ NOTICES = {
     "paused": "Making changes is paused on this site right now. Your approval is kept: "
     "try again later.",
     "none_kept": "You unchecked every change, so the proposal was rejected. Nothing was changed.",
+    "none_checked": "Nothing was checked, so nothing was approved. Check the changes you want, "
+    "or reject all of them.",
     "settled": "Thanks. That change is recorded.",
     "kept_old_open": "Here are the changes you kept. Nothing has been approved yet. The "
     "earlier proposal couldn't be rejected, so it's still open, with these changes and the ones "
@@ -833,9 +836,30 @@ def _proposal_url(proposal_id: str, notice: str = "", conversation: str = "") ->
     return f"/proposals/{proposal_id}" + (f"?{urlencode(query)}" if query else "")
 
 
-def _proposal_page(
+def _plans(api: Api, token: str, proposal: Proposal) -> dict[str, Plan | None] | None:
+    """Look up what a pending proposal's changes would change or remove, to show by name.
+
+    Only before the person decides: it reads their calendar and board. A course that can't be
+    looked up is None, so the page still shows, and says so. Nothing more is tried once the
+    API can't be reached.
+    """
+    if proposal.status != "pending":
+        return None
+    plans: dict[str, Plan | None] = {}
+    for course in courses_to_look_up(proposal.changes):
+        try:
+            plans[course] = api.course_plan(token, course)
+        except BackendError as e:
+            plans[course] = None
+            if e.code == "unreachable":
+                break
+    return plans
+
+
+def _proposal_page(  # noqa: PLR0913 (what the page shows)
     request: Request,
     proposal: Proposal,
+    plans: dict[str, Plan | None] | None = None,
     notice: str = "",
     conversation: str = "",
     status_code: int = 200,
@@ -845,7 +869,8 @@ def _proposal_page(
         "proposal.html",
         {
             "proposal": proposal,
-            "changes": change_views(proposal.changes, proposal.outcomes),
+            "changes": change_views(proposal.changes, proposal.outcomes, plans),
+            "removes": any(c.get("op") in REMOVALS for c in proposal.changes),
             "status_text": STATUSES.get(proposal.status, proposal.status),
             "notice": notice,
             "conversation": conversation,
@@ -900,7 +925,8 @@ def proposal_page(
     except BackendError as e:
         return _proposal_error(request, e, proposal_id)
     conversation = conversation if _valid_id(conversation) else ""
-    return _proposal_page(request, proposal, NOTICES.get(notice, ""), conversation)
+    plans = _plans(api, token, proposal)
+    return _proposal_page(request, proposal, plans, NOTICES.get(notice, ""), conversation)
 
 
 @app.post("/proposals/{proposal_id}/approve", response_model=None)
@@ -958,6 +984,12 @@ def approve(  # noqa: PLR0911 (each outcome of approving)
                 back_label="Back to the proposal",
             )
         kept = sorted({int(k) for k in keep or [] if int(k) < len(proposal.changes)})
+        if not kept and any(c.get("op") in REMOVALS for c in proposal.changes):
+            # Removals start unchecked, so none checked may mean "I missed them", not "no".
+            return RedirectResponse(
+                _proposal_url(proposal_id, "none_checked", conversation),
+                status_code=303,
+            )
         if not kept:
             api.reject(token, proposal_id)
             return RedirectResponse(

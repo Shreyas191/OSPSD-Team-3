@@ -20,7 +20,11 @@ not the agent's tool calls, and links a reply that prepared changes to `/proposa
 The proposal page shows every change exactly as stored: the event's time in the zone the
 change states, the card, and the document's full text. Approving sends the `changes_hash` the
 page showed, so changed content is never approved, then makes the changes and shows each
-one's outcome. Unchecking some changes approves nothing: that proposal is rejected and a new
+one's outcome. A change that removes or changes something names it, as its provider reports it
+now (`GET /courses/<course>/plan`, only while the proposal is pending): the model can be misled
+into proposing a removal, and the person's review is what stops it. Removals are set apart and
+start unchecked; with none of a proposal's changes checked, nothing is approved and it stays
+open. Unchecking some changes approves nothing: that proposal is rejected and a new
 one with the kept changes is shown for review (made before the old one is rejected, and in the
 same conversation: the chat's link carries `?conversation=<id>`, since the API's proposal
 doesn't name it). A failed proposal can be retried, and so can one left running by a run that
