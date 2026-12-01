@@ -197,11 +197,11 @@ The queries use a read-only database role (section 9). Each run also writes one 
 
 | Day (Dec) | On duty | Backup |
 |---|---|---|
-| Tue 2 | John | Shreyas |
-| Wed 3 | Shreyas | Zesan |
-| Thu 4 | Zesan | Jing |
-| Fri 5 | Jing | Victor |
-| Sat 6 | Victor | John |
+| Wed 2 | John | Shreyas |
+| Thu 3 | Shreyas | Zesan |
+| Fri 4 | Zesan | Jing |
+| Sat 5 | Jing | Victor |
+| Sun 6 | Victor | John |
 
 - **Hours:** 9:00–21:00 Eastern. Outside them, alerts still email the team and are handled the next morning. If something unsafe happens overnight, whoever sees it first turns the assistant off (section 2), which needs no other decision.
 - **The on-duty person:**
