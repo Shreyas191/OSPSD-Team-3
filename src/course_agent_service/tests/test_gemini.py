@@ -5,7 +5,9 @@ No test here reaches the network or needs an API key.
 
 from typing import Any
 
+import httpx
 import pytest
+from google import genai
 from google.genai import errors, types
 
 from course_agent_service.gemini import GeminiModel
@@ -276,15 +278,45 @@ def test_api_errors_become_model_errors_without_provider_text(
     assert "secret detail" not in str(caught.value)
 
 
-def test_a_network_failure_is_a_retryable_model_error() -> None:
-    """A network failure is a retryable model error."""
-    model, _ = model_with(ConnectionResetError("reset"))
+@pytest.mark.parametrize(
+    "failure",
+    [
+        ConnectionResetError("secret detail"),
+        httpx.ReadError("secret detail"),
+        httpx.ConnectError("secret detail"),
+        httpx.ReadTimeout("secret detail"),
+        httpx.RemoteProtocolError("secret detail"),
+    ],
+)
+def test_a_network_failure_is_a_retryable_model_error(failure: Exception) -> None:
+    """A network failure is a retryable model error, without the provider's text."""
+    model, _ = model_with(failure)
 
     with pytest.raises(ModelError) as caught:
         model.complete(system="", messages=[Message(role="user", text="x")], tools=[])
 
     assert caught.value.retryable is True
-    assert "ConnectionResetError" in str(caught.value)
+    assert type(failure).__name__ in str(caught.value)
+    assert "secret detail" not in str(caught.value)
+
+
+def test_a_connection_dropped_under_the_real_sdk_is_a_model_error() -> None:
+    """The real SDK client, with a connection that drops, ends in a retryable model error."""
+
+    def drop(request: httpx.Request) -> httpx.Response:
+        msg = "[Errno 54] Connection reset by peer"
+        raise httpx.ReadError(msg, request=request)
+
+    client = genai.Client(
+        api_key="test-key-not-real",
+        http_options=types.HttpOptions(client_args={"transport": httpx.MockTransport(drop)}),
+    )
+    model = GeminiModel(api_key="test-key-not-real", model_name="gemini-test", client=client)
+
+    with pytest.raises(ModelError) as caught:
+        model.complete(system="", messages=[Message(role="user", text="x")], tools=[])
+
+    assert caught.value.retryable is True
 
 
 def test_without_an_injected_client_the_sdk_client_is_built_from_the_key() -> None:

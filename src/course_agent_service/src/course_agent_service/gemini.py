@@ -10,6 +10,7 @@ import uuid
 from collections.abc import Sequence
 from typing import Any, Protocol
 
+import httpx
 from google.genai import errors, types
 
 from course_agent_service.model import Message, ModelError, ModelReply, ToolCall, ToolSpec, Usage
@@ -70,7 +71,9 @@ class GeminiModel:
             # The message names the status only; the SDK's text may include request details.
             msg = f"Gemini request failed with status {e.code}"
             raise ModelError(msg, retryable=e.code in _RETRYABLE_STATUSES) from None
-        except OSError as e:
+        except (httpx.RequestError, OSError) as e:
+            # The SDK lets httpx's errors through, and they are not ``OSError``s: a dropped
+            # connection is ``httpx.ReadError``, a timeout ``httpx.ReadTimeout``.
             msg = f"Gemini could not be reached ({type(e).__name__})"
             raise ModelError(msg, retryable=True) from None
         return _reply(response)
