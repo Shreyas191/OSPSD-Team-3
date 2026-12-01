@@ -1123,6 +1123,12 @@ def resolve(  # noqa: PLR0913 (the change, the person's answer and the page)
     return RedirectResponse(url, status_code=303)
 
 
+@app.get("/getting-started", response_class=HTMLResponse)
+def getting_started(request: Request) -> HTMLResponse:
+    """Render the getting-started page: from signing in to a finished first course (S1)."""
+    return render(request, "getting_started.html", {"signed_in": SESSION_COOKIE in request.cookies})
+
+
 @app.get("/health")
 def health() -> dict[str, str]:
     """Liveness: answers without calling the API service."""
