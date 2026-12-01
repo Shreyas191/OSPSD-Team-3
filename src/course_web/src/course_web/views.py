@@ -5,11 +5,12 @@ student approves is what they read (DESIGN.md, P2). Every value is shown as text
 by the template; nothing here produces markup.
 """
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from course_web.backend import Outcome
+from course_web.backend import Outcome, Plan
 
 ACTIONS = {
     "create_event": "Add a calendar event",
@@ -23,6 +24,18 @@ ACTIONS = {
 
 # A created event or card is recorded as ours only with its ID (the API reads it back).
 CREATES_A_RECORD = {"create_event", "create_issue"}
+
+# Changes to a record that already exists: its kind in the course plan, and its ID's field.
+TARGETS = {
+    "update_event": ("event", "event_id"),
+    "delete_event": ("event", "event_id"),
+    "update_issue": ("issue", "issue_id"),
+    "delete_issue": ("issue", "issue_id"),
+}
+REMOVALS = {"delete_event", "delete_issue"}
+
+NOT_IN_PLAN = "We couldn't find it among the events and cards we added for this course."
+NOT_LOOKED_UP = "We couldn't look up its name right now. Reload this page to try again."
 
 OUTCOMES = {
     "completed": "Done",
@@ -57,6 +70,10 @@ class ChangeView:
     content: str
     record_id: str
     creates_record: bool
+    removes: bool
+    target: str  # what the changed or removed record is called now, if it was looked up
+    target_when: str
+    target_note: str  # why there's no name to show
     outcome: str
     outcome_status: str
     detail: str
@@ -89,12 +106,47 @@ def when(start: str, end: str) -> str:
     )
 
 
-def change_views(changes: list[dict[str, Any]], outcomes: dict[int, Outcome]) -> list[ChangeView]:
-    """Return each change with what happened to it so far."""
+def courses_to_look_up(changes: list[dict[str, Any]]) -> list[str]:
+    """Return the courses whose records these changes would change or remove."""
+    return sorted({str(c.get("course", "")) for c in changes if c.get("op") in TARGETS})
+
+
+def _target(
+    change: dict[str, Any],
+    plans: Mapping[str, Plan | None] | None,
+) -> tuple[str, str, str]:
+    """Return the existing record's title and time now, or why they can't be shown."""
+    op = str(change.get("op", ""))
+    if plans is None or op not in TARGETS:
+        return "", "", ""
+    plan = plans.get(str(change.get("course", "")))
+    if plan is None:
+        return "", "", NOT_LOOKED_UP
+    kind, id_field = TARGETS[op]
+    record = plan.get((kind, str(change.get(id_field, ""))))
+    if record is None:
+        return "", "", NOT_IN_PLAN
+    if not record.available or not record.title:
+        return "", "", NOT_LOOKED_UP
+    time = when(record.start, record.end) if record.start and record.end else ""
+    return record.title, time, ""
+
+
+def change_views(
+    changes: list[dict[str, Any]],
+    outcomes: dict[int, Outcome],
+    plans: Mapping[str, Plan | None] | None = None,
+) -> list[ChangeView]:
+    """Return each change with what happened to it so far.
+
+    ``plans`` holds each course's records, or None for a course that couldn't be looked up, to
+    name what a change would change or remove. Without ``plans``, only its ID is shown.
+    """
     views = []
     for index, change in enumerate(changes):
         op = str(change.get("op", ""))
         outcome = outcomes.get(index)
+        target, target_when, target_note = _target(change, plans)
         is_event = op in {"create_event", "update_event"}
         views.append(
             ChangeView(
@@ -107,6 +159,10 @@ def change_views(changes: list[dict[str, Any]], outcomes: dict[int, Outcome]) ->
                 content=str(change.get("content", "")) if op == "write_document" else "",
                 record_id=str(change.get("event_id") or change.get("issue_id") or ""),
                 creates_record=op in CREATES_A_RECORD,
+                removes=op in REMOVALS,
+                target=target,
+                target_when=target_when,
+                target_note=target_note,
                 outcome=OUTCOMES.get(outcome.status, outcome.status) if outcome else "",
                 outcome_status=outcome.status if outcome else "",
                 detail=outcome.detail if outcome else "",

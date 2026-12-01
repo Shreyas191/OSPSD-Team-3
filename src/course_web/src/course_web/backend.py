@@ -12,6 +12,7 @@ network failure is a ``503`` with the code ``unreachable``.
 
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 
@@ -20,6 +21,8 @@ TIMEOUT_SECONDS = 20.0
 # proposal is one write and one read-back per change. Cloud Run allows a request 300 s.
 AGENT_TIMEOUT_SECONDS = 150.0
 EXECUTE_TIMEOUT_SECONDS = 240.0
+# Looking up what a change would remove: the page shows without it if this takes longer.
+PLAN_TIMEOUT_SECONDS = 10.0
 
 
 class BackendError(Exception):
@@ -81,6 +84,23 @@ class ChatEntry:
     role: str  # "student" or "assistant"
     text: str
     proposal_id: str | None = None
+
+
+@dataclass(frozen=True)
+class PlanRecord:
+    """An event or card our proposals created, as its provider reports it now.
+
+    ``available`` is false when its provider couldn't return it, so it has no title.
+    """
+
+    title: str
+    start: str
+    end: str
+    available: bool
+
+
+# A course's records by kind ("event" or "issue") and provider ID.
+Plan = dict[tuple[str, str], PlanRecord]
 
 
 @dataclass(frozen=True)
@@ -221,6 +241,20 @@ class Api(_Service):
             )
             for c in self._call("GET", "/courses", token=token)
         ]
+
+    def course_plan(self, token: str, course: str) -> Plan:
+        """Return the live records our proposals created for one of the person's courses."""
+        path = f"/courses/{quote(course, safe='')}/plan"
+        body = self._call("GET", path, token=token, timeout=PLAN_TIMEOUT_SECONDS)
+        return {
+            (str(i["kind"]), str(i["id"])): PlanRecord(
+                title=str(i.get("title") or ""),
+                start=str(i.get("start") or ""),
+                end=str(i.get("end") or ""),
+                available=bool(i.get("available", True)),
+            )
+            for i in body["items"]
+        }
 
     def connections(self, token: str) -> list[Connection]:
         """Return each provider and the person's connection to it."""
