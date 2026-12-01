@@ -49,3 +49,37 @@ def test_health_without_a_release_says_unknown(monkeypatch: pytest.MonkeyPatch) 
 def test_the_interface_publishes_no_api_docs(path: str) -> None:
     """The interface publishes no API docs."""
     assert client.get(path).status_code == 404
+
+
+def test_the_getting_started_page_takes_a_new_user_through_s1() -> None:
+    """Anyone can open the page, and it walks through every step of setting up a course."""
+    response = client.get("/getting-started")
+
+    assert response.status_code == 200
+    assert "<h1>Getting started</h1>" in response.text
+    for step in (
+        "Sign in",
+        "Connect Dropbox",
+        "Put the syllabus",
+        "Ask the assistant",
+        "Review and approve",
+        "Check the result",
+        "If something goes wrong",
+    ):
+        assert step in response.text
+    assert 'href="/getting-started"' in client.get("/").text
+
+
+def test_the_getting_started_page_states_the_limits_and_what_is_shared() -> None:
+    """Before a student uploads anything, the page says what is sent to Google and what can't be read."""
+    text = " ".join(client.get("/getting-started").text.split())
+
+    assert "human reviewers may read it" in text
+    assert "Don't put sensitive, confidential or personal information" in text
+    assert "kept for 14 days" in text
+    assert "after 7 days for Google Calendar" in text
+    assert "first 20,000 characters of each file" in text
+    assert "Files over 10 MB can't be read" in text
+    assert "starts <strong>unchecked</strong>" in text
+    assert "disconnected from our account" in text
+    assert "Apps / Course Autopilot / Course Autopilot / CS-GY 6083" in text
