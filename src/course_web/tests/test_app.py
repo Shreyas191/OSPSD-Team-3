@@ -81,3 +81,4 @@ def test_the_getting_started_page_states_the_limits_and_what_is_shared() -> None
     assert "first 20,000 characters of each file" in text
     assert "Files over 10 MB can't be read" in text
     assert "starts <strong>unchecked</strong>" in text
+    assert "Apps / Course Autopilot / Course Autopilot / CS-GY 6083" in text
