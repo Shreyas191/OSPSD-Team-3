@@ -165,8 +165,9 @@ variable "sign_in_redirect_uris" {
 }
 
 variable "connections" {
-  description = "Environments where people connect their own providers (connections.tf), with each provider's return URL; a provider whose URL is empty isn't offered. Add an environment only after token-encryption-key-<env> has a value."
+  description = "Environments where people connect their own providers (connections.tf), with each provider's return URL; a provider whose URL (or, for Dropbox and Trello, app key) is empty isn't offered. Add an environment only after token-encryption-key-<env> has a value."
   type = map(object({
+    dropbox_app_key       = optional(string, "")
     dropbox_redirect_uri  = optional(string, "")
     calendar_redirect_uri = optional(string, "")
     trello_api_key        = optional(string, "")
