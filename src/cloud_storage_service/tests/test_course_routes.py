@@ -447,3 +447,52 @@ class _MaxIsAlwaysNone:
         from sqlalchemy import null
 
         return null()
+
+
+# ----- #133: course names are compared case-insensitively, as Dropbox compares paths -----
+
+
+def test_one_course_in_any_case_is_listed_once(v: Verticals, http: TestClient) -> None:
+    """A folder "CS-GY 6083" and records made as "cs-gy 6083" are one course, shown as the folder."""
+    v.storage.files[f"{FOLDER}/syllabus.pdf"] = b"x"
+    run_proposal(http, {**EVENT, "course": "cs-gy 6083"}, ISSUE)
+
+    body = http.get("/courses", headers=ALICE).json()
+
+    assert body == [
+        {"course": COURSE, "has_folder": True, "events": 1, "issues": 1, "documents": 0},
+    ]
+
+
+def test_records_in_two_cases_without_a_folder_are_one_course(
+    v: Verticals,
+    http: TestClient,
+) -> None:
+    """Without a folder, records under two spellings are still one course, counted together."""
+    run_proposal(http, {**EVENT, "course": "cs-gy 6083"}, {**ISSUE, "course": "CS-GY 6083"})
+
+    body = http.get("/courses", headers=ALICE).json()
+
+    assert len(body) == 1
+    assert (body[0]["events"], body[0]["issues"], body[0]["has_folder"]) == (1, 1, False)
+
+
+@pytest.mark.parametrize("asked", ["cs-gy 6083", "CS-GY 6083", "Cs-Gy 6083"])
+def test_the_plan_is_found_in_any_case(v: Verticals, http: TestClient, asked: str) -> None:
+    """The plan for a course asked for in any case has its records (control: another course has none)."""
+    run_proposal(http, EVENT, ISSUE)
+
+    body = http.get(f"/courses/{asked}/plan", headers=ALICE).json()
+    other = http.get("/courses/CS-GY 6084/plan", headers=ALICE).json()
+
+    assert [i["kind"] for i in body["items"]] == ["event", "issue"]
+    assert other["items"] == []
+
+
+def test_another_users_course_in_another_case_stays_hidden(v: Verticals, http: TestClient) -> None:
+    """Case-insensitive matching doesn't cross users: Bob's records stay out of Alice's plan."""
+    run_proposal(http, EVENT, who={"X-Dev-User": "bob"})
+
+    body = http.get("/courses/cs-gy 6083/plan", headers=ALICE).json()
+
+    assert body["items"] == []

@@ -77,4 +77,14 @@ uv run --no-project --with httpx python scripts/consumer_workflow.py <service ur
 
 ## If two pipelines run at once
 
-Two pushes in quick succession each deploy their own revision with no traffic, and each moves traffic only after its own smoke check passes. Whichever finishes last ends up serving, which can be the older commit. Avoid merging twice within a few minutes; if it happens, re-run the newer pipeline's deploy job so the newest commit serves.
+Deploys to one environment run one at a time. `deploy_test` and `deploy_demo` each set a CircleCI [`serial-group`](https://circleci.com/docs/guides/orchestrate/controlling-serial-execution-across-your-organization/), one per environment and the same in the `hw2` and `main` workflows. A deploy waits until the one before it in its group ends, whether it passed or failed. If an older pipeline's deploy tries to run while a newer one's is waiting or running, CircleCI skips it with the status **"not run"**. That isn't a failure: when both are on the same branch, the newer commit already contains the older one. A skipped `deploy_test` also means that pipeline's `deploy_demo` doesn't run.
+
+What it doesn't cover:
+
+- **An older deploy that starts after the newer one has ended.** CircleCI lets it run, so the older commit ends up serving. This takes an older pipeline whose image takes longer to build than the newer one's whole deploy, or someone re-running an old pipeline's deploy. Check [which version is running](#which-version-is-running); if it's the older commit, re-run the newest pipeline's deploy job. To go back on purpose, use [Roll back](#roll-back) instead of re-running an old deploy.
+- **Traffic moved by hand** (a rollback, or [pausing executions](deployment.md#pausing-executions)). It isn't in the group, and the next deploy moves traffic to its own release.
+- **A push to `main` at the same time as one to `hw2`.** They share the groups, so the newer pipeline wins, even though neither branch need contain the other's commit.
+
+A deploy that waits five hours is cancelled. If a group is stuck, cancel the workflow holding it.
+
+On Nov 30, before this was set, four merges within a minute deployed at once: `deploy_test` failed for three of them, and the newest (`e196464`) reached test and demo.
