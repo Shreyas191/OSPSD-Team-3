@@ -219,9 +219,10 @@ The queries use a read-only database role (section 9). Each run also writes one 
   2. **Shreyas or John** for anything that needs owner access: the Google Cloud project, Neon, the Gemini key's project, or Secret Manager. Shreyas gives John owner access for launch week, so escalation doesn't run through one person;
   3. **course staff** for a safety violation that affected another team's users (a change without approval, or one user reading another's data). We tell them the same day, after turning the assistant off.
 - **Support channel:** a GitHub issue in this repository with a `launch-support` label, linked from the interface's footer, so every report has a record and an owner.
-  - **Issues are public.** So the issue template says not to include personal details: no email addresses, grades, syllabus contents, or screenshots of a calendar or board.
-  - **Private reports**, and students without a GitHub account, use the team's contact address. The template and the interface both list it.
-  - The label, the template and the footer link are to be added with #95.
+  - **Issues are public.** So the prefilled issue, and the getting-started page, say not to include personal details: no email addresses, grades, syllabus contents, or screenshots of a calendar or board.
+  - **Private reports**, and students without a GitHub account, message Team 3 on the course Slack, as the getting-started page says.
+  - **The footer link prefills the issue** instead of using an issue template, which GitHub reads only from `main`. Its title starts with "Support:".
+  - **The on-duty person adds the label**: GitHub doesn't let people outside the team set it. So look for new issues without it as well.
 
 ## 10. Results
 
