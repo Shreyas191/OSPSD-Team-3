@@ -106,8 +106,15 @@ def play(fake: FakeServices, *argv: str) -> tuple[load_test.Recorder, dict[str, 
     args = load_test.parse(["--api", "http://api", "--agent", "http://agent", "--phase", "burst", "--burst-seconds", "0", *argv])
     events: list[str] = []
 
-    async def upload(course: str, name: str, content: bytes) -> None:
+    async def upload(course: str, name: str, content: bytes) -> httpx.Response:
+        # Uploads go to storage directly, not through the API fake; faults are keyed by user.
+        user = course.rsplit("-", 1)[-1][:2]
+        fault = fake.faults.get(("upload", user))
+        injected = fault(httpx.Request("POST", "http://api/files")) if fault is not None else None
+        if injected is not None:
+            return injected
         fake.plans.setdefault(httpx.URL(f"http://x/{course}").raw_path.decode()[1:], 0)
+        return httpx.Response(201)
 
     def measured(rec: load_test.Recorder, summary: dict[str, Any]) -> None:
         events.append("measured")
@@ -276,3 +283,71 @@ def test_percentiles_are_over_ok_requests_only() -> None:
 def test_parse_still_takes_the_defaults() -> None:
     """The command line is unchanged."""
     assert isinstance(load_test.parse(["--api", "a", "--agent", "b"]), argparse.Namespace)
+
+
+def plan_reads(*reads: list[tuple[str, bool]]) -> Fault:
+    """Answer each plan read in turn with these (record ID, available) items, as the API does."""
+    answers = iter(reads)
+
+    def fault(request: httpx.Request) -> httpx.Response:
+        items = [{"kind": "issue", "id": rid, "available": ok} for rid, ok in next(answers)]
+        return httpx.Response(200, json={"course": "c", "items": items})
+
+    return fault
+
+
+def test_an_unreadable_record_on_the_first_read_is_not_a_duplicate() -> None:
+    """First read: one of two records unreadable; second: both readable. No duplicate."""
+    fake = FakeServices()
+    fake.fault("plan", 0, plan_reads([("i0", True), ("i1", False)], [("i0", True), ("i1", True)]))
+
+    rec, summary, _ = play(fake, "--users", "1", "--keep")
+
+    assert rec.setups[0].duplicate_check == "checked"
+    assert summary["safety"]["duplicate records on retry"] == 0
+
+
+def test_an_unreadable_extra_record_is_still_a_duplicate() -> None:
+    """The retry made a third record its provider can't return right now: it is counted."""
+    fake = FakeServices()
+    fake.fault("plan", 0, plan_reads([("i0", True), ("i1", True)], [("i0", True), ("i1", True), ("i2", False)]))
+
+    rec, summary, _ = play(fake, "--users", "1", "--keep")
+
+    assert summary["safety"]["duplicate records on retry"] == 1
+    assert rec.setups[0].duplicate_ids == ["i2"]
+    assert summary["safety checks made"]["duplicate record IDs"] == [f"{rec.setups[0].course}: i2"]
+
+
+def test_records_listed_but_unreadable_are_not_all_found() -> None:
+    """Every record is listed but one couldn't be read back: it isn't counted as found."""
+    fake = FakeServices()
+    fake.fault("plan", 0, plan_reads([("i0", True), ("i1", False)], [("i0", True), ("i1", False)]))
+
+    _, summary, _ = play(fake, "--users", "1", "--keep")
+
+    assert summary["setups"]["all records found"] == 0
+    assert summary["setups"]["all records listed, some unreadable"] == 1
+
+
+def test_an_upload_that_fails_or_times_out_is_a_sample() -> None:
+    """A 503 and a timeout on upload show in the operations, the timeouts and the error rate."""
+    fake = FakeServices()
+    fake.fault("upload", 0, always(503, json={"error": {"code": "provider_unavailable"}}))
+
+    def slow(request: httpx.Request) -> httpx.Response:
+        msg = "slow"
+        raise httpx.ReadTimeout(msg, request=request)
+
+    fake.fault("upload", 1, slow)
+
+    rec, summary, _ = play(fake, "--users", "3", "--keep")
+
+    upload = summary["operations"]["upload syllabus"]
+    assert (upload["count"], upload["ok"]) == (3, 1)
+    assert upload["not ok"] == {"503 provider_unavailable": 1, "timeout": 1}
+    assert summary["requests"]["timeouts"] == 1
+    assert summary["requests"]["unexpected errors"] == 2
+    by_user = {s.user: s.error for s in rec.setups}
+    assert by_user[0] == "upload syllabus: 503 provider_unavailable"
+    assert by_user[1] == "ReadTimeout"

@@ -12,11 +12,11 @@ HW3 Milestone 2, Level 5 (#111). This page is the plan for the load test of real
 2. list their courses;
 3. ask the assistant "Set up *course* from my syllabus.", answering its question if it asks one (at most twice);
 4. open the proposal, approve the exact content, and run it;
-5. read the course plan back from Trello and Google Calendar, and check every event and card is there.
+5. read the course plan back from Trello and Google Calendar, and check every event and card is there. A setup counts as having all its records found only when each is listed **and** was readable; one listed but unreadable is reported apart.
 
 Then two checks that must find nothing:
 
-- **No duplicate writes on retry:** running the same proposal again adds no record. It is compared only when the first run ended `done` and both plan reads succeeded; a retry that finishes a partial run is meant to add records. Setups where it couldn't be made are counted, with why.
+- **No duplicate writes on retry:** running the same proposal again adds no record. It is compared only when the first run ended `done` and both plan reads succeeded; a retry that finishes a partial run is meant to add records. The plan lists every record our database holds, with `available: false` when its provider couldn't return it, so the check compares the **record IDs** before and after, readable or not, and names any extra one. A partial read can then neither invent a duplicate nor hide one. Setups where it couldn't be made are counted, with why.
 - **Isolation:** another user asking for the proposal gets `404`. Only a `200` is a leak; anything else (a `503`, a timeout) is a check that couldn't be made, and is counted as such.
 
 Under load, any request may fail, time out or answer with something other than JSON (an HTML `504` from the load balancer, say). The script records it as a sample, ends only that setup, and lets the others go on. It prints the results, and saves them with `--out`, **before** it cleans up, so a clean-up that fails can't lose them.
@@ -35,7 +35,7 @@ The syllabi, and the answers to the assistant's questions, are the five labelled
 
 **Expected queueing.** The declared load is about 16 model calls a minute, and the API admits 15 (`MODEL_CALLS_PER_MINUTE`, Gemini's free-tier rate). So some turns wait for the next minute, by design; each turn reports its wait (`waited_ms`), and the burst should show it clearly. In a local check, 24 calls in one second made the last turn wait 49 s, then succeed.
 
-**The burst has 13 places for 20 users.** The agent runs 3 turns at once (`MAX_RUNNING_TURNS`) and queues 10 more (`MAX_QUEUED_TURNS`), so about 7 of the 20 first turns get `503 assistant_busy`. The script doesn't retry them: a refused setup is part of the result, reported under deliberate rejections, apart from unexpected errors.
+**The burst has 13 places for 20 users.** The agent runs 3 turns at once (`MAX_RUNNING_TURNS`) and queues 10 more (`MAX_QUEUED_TURNS`), so about 7 of the 20 first turns get `429 assistant_busy`. The script doesn't retry them: a refused setup is part of the result, reported under deliberate rejections, apart from unexpected errors.
 
 ## Environment
 
@@ -115,7 +115,7 @@ Against the readiness record's [objectives](readiness.md#service-level-indicator
 | Full agent turn, p95 (queue wait reported beside it) | ≤ 45 s; every turn ends by 60 s | | | |
 | Execute an approved proposal, p95 | ≤ 30 s | | | |
 | Unexpected errors (`5xx` other than refusals, timeouts, transport errors) | < 1% | | | |
-| Deliberate rejections (`429`, `503 assistant_busy`, `503 service_busy`) and the setups they stopped | reported | | | |
+| Deliberate rejections (`429`: `assistant_busy` and the model-call limits; `503 service_busy`) and the setups they stopped | reported | | | |
 | Turns that answered `200` but ended on a limit or failure (counted as failed turns) | reported | | | |
 | Duplicate records after a retry (checks made / skipped) | **0** | | | |
 | Proposals another user could see (checks made / skipped) | **0** | | | |
@@ -125,7 +125,7 @@ In the slow phase, executions are expected to miss the 30 s objective (each even
 ## Limits
 
 - **Smaller courses than the record assumes.** The evaluation syllabi have 1 to 4 deadlines, against the 9 the record assumes, so an execution makes 2 to 8 writes, not 19. Execution times will be shorter than a real course's.
-- **The duplicate check sees only what our database recorded.** It counts the course plan, which lists the records our executions stored. An event or card created twice at Google or Trello but recorded once wouldn't show. The script could compare cards with the board's own list, but only with Trello credentials of its own, and none for Google Calendar; we kept provider credentials out of it. Tests cover the cases that could cause one: a retry runs only the changes not yet made, an uncertain write is never retried by itself, and a run taken over or frozen mid-change never repeats it (`test_a_partial_failure_keeps_completed_changes_and_a_retry_runs_only_the_rest`, `test_an_uncertain_write_is_never_retried_automatically`, `test_a_run_that_stops_mid_change_is_taken_over_and_never_repeats_the_write` and `test_a_frozen_run_that_wakes_after_a_takeover_repeats_nothing` in `test_proposal_routes.py`).
+- **The duplicate check sees only what our database recorded.** It compares the course plan, which lists the records our executions stored. An event or card created twice at Google or Trello but recorded once wouldn't show. The script could compare cards with the board's own list, but only with Trello credentials of its own, and none for Google Calendar; we kept provider credentials out of it. Tests cover the cases that could cause one: a retry runs only the changes not yet made, an uncertain write is never retried by itself, and a run taken over or frozen mid-change never repeats it (`test_a_partial_failure_keeps_completed_changes_and_a_retry_runs_only_the_rest`, `test_an_uncertain_write_is_never_retried_automatically`, `test_a_run_that_stops_mid_change_is_taken_over_and_never_repeats_the_write` and `test_a_frozen_run_that_wakes_after_a_takeover_repeats_nothing` in `test_proposal_routes.py`).
 - **Shared test accounts.** Development users all write to `test`'s own Trello board and Google Calendar, not each to their own. That's the same per-request work as students' own accounts, but per-user connection lookups aren't exercised.
 - **The client's view.** Latencies are measured by the script, from one machine, and include the network to Cloud Run. Cloud Run's request log is the server's view, for comparison.
 - **One run per phase.** About 60 turns and 30 executions is enough for a p95, not a p99.

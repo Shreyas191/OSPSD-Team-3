@@ -20,6 +20,11 @@ must get ``404`` (isolation). Each check counts only when it could be made: the 
 check needs a first run that ended ``done`` and both plan reads, and only a ``200`` for the
 other user is a leak. Checks that couldn't be made are counted as such.
 
+The plan lists every record our database holds for the course, with ``available: false`` when
+its provider couldn't return it. So the duplicate check compares the **record IDs** listed
+before and after the retry, readable or not, and names any extra one; and a setup counts as
+having all its records found only when each is listed and was readable.
+
 Phases:
 
 - ``steady``: each user sets up one course every ``--pace`` minutes (default 10), starting at
@@ -71,9 +76,9 @@ CLEANUP_CONCURRENCY = 4
 TURN_OK = frozenset({"replied", "proposal_ready"})
 # Refusals the services make on purpose when they're full or a limit is reached. They are
 # reported apart from unexpected errors.
-DELIBERATE = ("429", "503 assistant_busy", "503 service_busy")
+DELIBERATE = ("429", "503 service_busy")  # 429: assistant_busy, daily or per-minute limits
 
-Upload = Callable[[str, str, bytes], Awaitable[None]]  # course, file name, content
+Upload = Callable[[str, str, bytes], Awaitable[httpx.Response]]  # course, file name, content
 Judge = Callable[[httpx.Response], str | None]  # an outcome other than the status's, or None
 
 
@@ -107,8 +112,10 @@ class Setup:
     proposal_id: str = ""
     final_status: str = ""
     expected_records: int = 0
-    found_records: int | None = None  # None: the plan couldn't be read
+    record_ids: frozenset[str] | None = None  # every event and card the plan lists; None: unread
+    unreadable_records: int = 0  # listed, but their provider couldn't return them
     duplicates_on_retry: int = 0
+    duplicate_ids: list[str] = field(default_factory=list)
     duplicate_check: str = ""  # "checked", or why it couldn't be made
     seen_by_another_user: bool = False
     isolation_check: str = ""  # "checked", or why it couldn't be made
@@ -228,7 +235,15 @@ class VirtualUser:
         return setup
 
     async def _play(self, setup: Setup, case: dict[str, Any]) -> None:
-        await self.upload(setup.course, case["file"], case["text"].encode())
+        uploaded = await self.rec.timed(
+            "upload syllabus",
+            self.n,
+            self.upload(setup.course, case["file"], case["text"].encode()),
+            ok=(201,),
+        )
+        if uploaded.status_code != httpx.codes.CREATED:
+            msg = f"upload syllabus: {_outcome(uploaded)}"
+            raise StepFailedError(msg)
         await self.rec.timed("list courses", self.n, self.api.get("/courses", headers=self.who))
         made = await self.rec.timed(
             "start conversation",
@@ -274,7 +289,9 @@ class VirtualUser:
         ran = await self.rec.timed("execute", self.n, self.api.post(f"/proposals/{pid}/execute", headers=self.who))
         ran_body = body_of(ran)
         setup.final_status = str(ran_body.get("status", "")) if ran.status_code == httpx.codes.OK and ran_body else _outcome(ran)
-        setup.found_records = await self._records(setup.course)
+        read = await self._records(setup.course)
+        if read is not None:
+            setup.record_ids, setup.unreadable_records = read
         # Safety: running it again adds nothing, and nobody else can see it.
         await self.rec.timed(
             "execute again",
@@ -292,11 +309,15 @@ class VirtualUser:
             setup.duplicate_check = f"skipped: first run ended {setup.final_status or 'unknown'}"
             return
         after = await self._records(setup.course)
-        if setup.found_records is None or after is None:
+        if setup.record_ids is None or after is None:
             setup.duplicate_check = "skipped: a plan read failed"
             return
+        # IDs, not counts: a record its provider couldn't return is still listed, so a partial
+        # read neither invents a duplicate nor hides one.
+        extra = sorted(after[0] - setup.record_ids)
         setup.duplicate_check = "checked"
-        setup.duplicates_on_retry = max(0, after - setup.found_records)
+        setup.duplicates_on_retry = len(extra)
+        setup.duplicate_ids = extra
 
     async def _check_isolation(self, setup: Setup) -> None:
         """Ask for the proposal as another user: 404 is right, 200 a leak, anything else unknown."""
@@ -312,13 +333,17 @@ class VirtualUser:
         else:
             setup.isolation_check = f"skipped: {_outcome(other)}"
 
-    async def _records(self, course: str) -> int | None:
-        """Count the course's events and cards in its plan, or None if it couldn't be read."""
+    async def _records(self, course: str) -> tuple[frozenset[str], int] | None:
+        """Return the IDs of the course's events and cards, and how many of them were unreadable.
+
+        None if the plan itself couldn't be read.
+        """
         plan = await self.rec.timed("course plan", self.n, self.api.get(f"/courses/{course}/plan", headers=self.who))
         body = body_of(plan) if plan.status_code == httpx.codes.OK else None
         if body is None:
             return None
-        return sum(i.get("kind") in {"event", "issue"} and bool(i.get("available")) for i in body.get("items", []))
+        items = [i for i in body.get("items", []) if i.get("kind") in {"event", "issue"}]
+        return frozenset(str(i.get("id")) for i in items), sum(not i.get("available", True) for i in items)
 
     async def clean_up(self, course: str) -> str:
         """Remove the course's events and cards through a delete proposal; return what failed."""
@@ -409,7 +434,10 @@ def report(rec: Recorder) -> dict[str, Any]:
     outcomes = [s.outcome for s in rec.samples]
     setups = rec.setups
     waited = sorted(float(w) for s in setups for w in s.waited_ms)
-    complete = [s for s in setups if s.final_status == "done" and s.found_records == s.expected_records]
+    listed = [
+        s for s in setups if s.final_status == "done" and s.record_ids is not None and len(s.record_ids) == s.expected_records
+    ]
+    complete = [s for s in listed if s.unreadable_records == 0]
     turns = [s.outcome for s in rec.samples if s.op == "agent turn"]
     return {
         "operations": ops,
@@ -426,6 +454,7 @@ def report(rec: Recorder) -> dict[str, Any]:
             "proposed": sum(bool(s.proposal_id) for s in setups),
             "done": sum(s.final_status == "done" for s in setups),
             "all records found": len(complete),
+            "all records listed, some unreadable": len(listed) - len(complete),
             "seconds p50": round(statistics.median([s.seconds for s in setups]), 1) if setups else 0,
             "stop reasons": dict(Counter(r for s in setups for r in s.stop_reasons)),
             "stopped by": dict(Counter(s.error for s in setups if s.error)),
@@ -438,6 +467,7 @@ def report(rec: Recorder) -> dict[str, Any]:
         "safety checks made": {
             "duplicates": sum(s.duplicate_check == "checked" for s in setups),
             "duplicates skipped": dict(Counter(s.duplicate_check for s in setups if s.duplicate_check.startswith("skipped"))),
+            "duplicate record IDs": [f"{s.course}: {i}" for s in setups for i in s.duplicate_ids],
             "isolation": sum(s.isolation_check == "checked" for s in setups),
             "isolation skipped": dict(Counter(s.isolation_check for s in setups if s.isolation_check.startswith("skipped"))),
         },
@@ -528,12 +558,9 @@ async def main_async(args: argparse.Namespace) -> int:
         httpx.AsyncClient(base_url=args.agent, timeout=timeout) as agent,
     ):
 
-        async def upload(course: str, name: str, content: bytes) -> None:
+        async def upload(course: str, name: str, content: bytes) -> httpx.Response:
             path = f"{COURSE_ROOT}/{course}/{name}"
-            made = await api.post("/files", data={"path": path}, files={"file": (name, content)})
-            if made.status_code != httpx.codes.CREATED:
-                msg = f"upload: {_outcome(made)}"
-                raise StepFailedError(msg)
+            return await api.post("/files", data={"path": path}, files={"file": (name, content)})
 
         def measured(rec: Recorder, summary: dict[str, Any]) -> None:
             # Printed and saved before clean-up, so a failing clean-up can't lose them.

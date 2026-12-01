@@ -69,9 +69,10 @@ class World:
         self.calendar = InMemoryCalendar()
         self.issues = InMemoryIssueTracker()
 
-    async def upload(self, course: str, name: str, content: bytes) -> None:
+    async def upload(self, course: str, name: str, content: bytes) -> httpx.Response:
         """Put a syllabus in the course's folder."""
         self.storage.files[f"{load_test.COURSE_ROOT}/{course}/{name}"] = content
+        return httpx.Response(201)
 
 
 @pytest.fixture
