@@ -166,24 +166,33 @@ def list_courses(
         folders = set()
     except StorageError as e:
         return _storage_error(e)
+    # Dropbox paths are case-insensitive, so "CS-GY 6083" and "cs-gy 6083" are one course
+    # (DESIGN.md T11, #133). Courses are keyed by their lower-case name; the folder's own
+    # spelling is shown when there is a folder, otherwise the first record's.
+    names = {folder.lower(): folder for folder in sorted(folders)}
     counts: dict[str, dict[str, int]] = {}
     with database.session() as session:
         rows = session.execute(
             select(ExternalRecord.course_key, ExternalRecord.kind, func.count())
             .where(ExternalRecord.user_id == user, ExternalRecord.deleted_at.is_(None))
-            .group_by(ExternalRecord.course_key, ExternalRecord.kind),
+            .group_by(ExternalRecord.course_key, ExternalRecord.kind)
+            .order_by(ExternalRecord.course_key),
         )
         for course, kind, count in rows:
-            counts.setdefault(course, {})[kind] = count
+            key = course.lower()
+            names.setdefault(key, course)
+            by_kind = counts.setdefault(key, {})
+            by_kind[kind] = by_kind.get(kind, 0) + count
+    folder_keys = {folder.lower() for folder in folders}
     return [
         CourseSummary(
-            course=course,
-            has_folder=course in folders,
-            events=counts.get(course, {}).get("event", 0),
-            issues=counts.get(course, {}).get("issue", 0),
-            documents=counts.get(course, {}).get("document", 0),
+            course=names[key],
+            has_folder=key in folder_keys,
+            events=counts.get(key, {}).get("event", 0),
+            issues=counts.get(key, {}).get("issue", 0),
+            documents=counts.get(key, {}).get("document", 0),
         )
-        for course in sorted(folders | counts.keys())
+        for key in sorted(names, key=lambda k: names[k])
     ]
 
 
@@ -293,7 +302,8 @@ def get_course_plan(
                 select(ExternalRecord)
                 .where(
                     ExternalRecord.user_id == user,
-                    ExternalRecord.course_key == course,
+                    # Compared case-insensitively, as Dropbox compares paths (#133).
+                    func.lower(ExternalRecord.course_key) == course.lower(),
                     ExternalRecord.deleted_at.is_(None),
                 )
                 .order_by(ExternalRecord.created_at),
