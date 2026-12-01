@@ -353,7 +353,7 @@ def test_trello_lists_on_a_server_error_are_unavailable() -> None:
 
 # ----- Dropbox -----
 
-DROPBOX = ConnectSettings("app-key", "app-secret", "https://web.test/connections/dropbox")
+DROPBOX = ConnectSettings("app-key", "https://web.test/connections/dropbox")
 
 
 def test_dropbox_finish_keeps_the_refresh_token_and_shows_the_email() -> None:
@@ -411,8 +411,7 @@ def test_dropbox_build_and_revoke_use_the_refresh_token() -> None:
 def test_each_connector_is_on_only_with_its_settings(monkeypatch: pytest.MonkeyPatch) -> None:
     """No settings → none; each provider's settings → that connector."""
     for name in (
-        "DROPBOX_APP_KEY",
-        "DROPBOX_APP_SECRET",
+        "DROPBOX_CONNECT_APP_KEY",
         "DROPBOX_CONNECT_REDIRECT_URI",
         CLIENT_ID_ENV_VAR,
         CLIENT_SECRET_ENV_VAR,
@@ -425,8 +424,7 @@ def test_each_connector_is_on_only_with_its_settings(monkeypatch: pytest.MonkeyP
     assert build_connectors(client) == {}
 
     for name, value in {
-        "DROPBOX_APP_KEY": "k",
-        "DROPBOX_APP_SECRET": "s",
+        "DROPBOX_CONNECT_APP_KEY": "k",
         "DROPBOX_CONNECT_REDIRECT_URI": "https://web.test/d",
         CLIENT_ID_ENV_VAR: "c",
         CLIENT_SECRET_ENV_VAR: "s",
