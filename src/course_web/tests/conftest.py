@@ -6,6 +6,7 @@ import uuid
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from typing import Any
+from urllib.parse import unquote
 
 import httpx
 import pytest
@@ -70,6 +71,8 @@ class FakeApi:
     proposals: dict[str, dict[str, Any]] = field(default_factory=dict)
     # What running a proposal does to each change; a test can make one fail or be uncertain.
     execute_as: dict[int, str] = field(default_factory=dict)
+    # Each course's plan items, as GET /courses/{course}/plan lists them.
+    plans: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     trello_lists: list[dict[str, str]] = field(
         default_factory=lambda: [
             {"board": "Fall 2026", "id": "list-1", "name": "To do"},
@@ -106,6 +109,10 @@ class FakeApi:
             return httpx.Response(204)
         if route == "GET /courses":
             return httpx.Response(200, json=self.courses)
+        if request.method == "GET" and request.url.path.endswith("/plan"):
+            course = unquote(request.url.raw_path.decode().split("/")[2])
+            items = self.plans.get(course, [])
+            return httpx.Response(200, json={"course": course, "items": items})
         if route == "POST /auth/agent-token":
             return httpx.Response(200, json={"token": AGENT_TOKEN, "expires_at": "2026-12-01"})
         if request.url.path.startswith(("/conversations", "/proposals")):
