@@ -146,7 +146,7 @@ Who does what:
 - **A person adds each value by hand**, so values never enter OpenTofu state or CI logs. To store the refresh token from a local login, piped so it is never printed:
 
   ```bash
-  uv run python -m dropbox_client_impl login     # log in to the test app's Dropbox account
+  uv run python -m dropbox_client_impl login     # log in to the OSPSD app's Dropbox account (test and demo share it)
   uv run python -c 'import json; print(json.load(open(".dropbox_token.json"))["refresh_token"], end="")' \
     | gcloud secrets versions add dropbox-refresh-token-test --data-file=-
   ```

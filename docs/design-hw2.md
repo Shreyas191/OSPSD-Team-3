@@ -346,7 +346,7 @@ The service builds its storage client in `build_storage_client()` at startup. Mi
 
 The service never logs file contents, paths, query strings or headers. Quoted text in failure reasons is replaced with `…`. Cloud Run's own request log records full URLs, query strings included, and so contains paths; it is readable only by project members. Download responses return the file's bytes, and metadata responses include IDs and paths, by design.
 
-The service doesn't authenticate its callers: both Cloud Run services allow unauthenticated requests, and anyone with the URL can use the Dropbox account behind it. Both environments use the same app (Full Dropbox access) and the same account, so test and demo share their files, and either can reach the whole account ([#156](https://github.com/Shreyas191/OSPSD-Team-3/issues/156)). This is accepted for coursework (see [Review](#review)).
+The service doesn't authenticate its callers: both Cloud Run services allow unauthenticated requests, and anyone with the URL can use the Dropbox account behind it. Both environments use the same app (Full Dropbox access) and the same account, so test and demo share their files, and either can reach the whole account ([#156](https://github.com/Shreyas191/OSPSD-Team-3/issues/156)). **Pending the account owner's decision, to be recorded in [#156](https://github.com/Shreyas191/OSPSD-Team-3/issues/156).** The earlier acceptance "for coursework" (see [Review](#review)) was given when each environment was thought to have its own app folder, so it doesn't cover a whole shared account.
 
 ## Deployment as built
 

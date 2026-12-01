@@ -2,7 +2,7 @@
 
 This walks through every operation of the service against a real Dropbox, using the vertical's shared routes. Each step gives the request, what we expect, and what actually came back.
 
-The steps run in order and build on each other. They work inside one scratch folder, `/ospsd-tutorial`, which the last step deletes, so the app folder ends up unchanged.
+The steps run in order and build on each other. They work inside one scratch folder, `/ospsd-tutorial`, which the last step deletes, so the Dropbox account ends up unchanged. Test and demo share that account ([#156](https://github.com/Shreyas191/OSPSD-Team-3/issues/156)), so the folder is visible to both while the steps run.
 
 | Section | Operations | Presented by |
 |---|---|---|
