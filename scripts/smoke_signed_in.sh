@@ -7,16 +7,28 @@
 # It reads the smoke user's session from Secret Manager (smoke-session-<env>, readable only by
 # the deployer) into the environment of scripts/smoke_check.py, never onto the command line or
 # into the log. Until that secret has a version, it prints a warning and lets the deploy go on.
-# A failed step exits 1, which stops the deploy before traffic moves.
+# Any other error reading it (a lost permission, say) fails, so the check can't stop running
+# without anyone noticing. A failed step exits 1, which stops the deploy before traffic moves.
 set -euo pipefail
 
 env="${1:?environment: test or demo}"
 project="${2:?project}"
 shift 2
 
+errors="$(mktemp)"
+trap 'rm -f "${errors}"' EXIT
 if ! session="$(gcloud secrets versions access latest --secret="smoke-session-${env}" \
-    --project="${project}" 2>/dev/null)" || [ -z "${session}" ]; then
-  echo "warning: no smoke session in smoke-session-${env}; skipped the signed-in smoke check"
+    --project="${project}" 2>"${errors}")"; then
+  if grep -q 'NOT_FOUND' "${errors}"; then
+    echo "warning: no smoke session in smoke-session-${env}; skipped the signed-in smoke check"
+    exit 0
+  fi
+  echo "error: couldn't read smoke-session-${env}, so the signed-in smoke check can't run:" >&2
+  sed 's/^/  /' "${errors}" >&2  # gcloud's message only; the secret was not read
+  exit 1
+fi
+if [ -z "${session}" ]; then
+  echo "warning: smoke-session-${env} is empty; skipped the signed-in smoke check"
   exit 0
 fi
 echo "== Signed-in smoke check (as the smoke user)"

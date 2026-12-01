@@ -98,10 +98,22 @@ After each deploy, before traffic moves, the smoke check:
 1. checks that the stored session is accepted (`GET /auth/me`), and that a request without one is refused (`401`). It never signs out, which would end the stored session;
 2. checks each provider connection reads as `connected`;
 3. on the interface's deploy only, loads the signed-in course list and expects the smoke course, which the API reads from the smoke user's Dropbox;
-4. on the agent's deploy only, sends one turn, "List my courses.", and expects `replied` naming the smoke course. That is one or two model calls per agent deploy, which matters at 500 a day;
-5. proposes, approves and runs one calendar event in the smoke course, finds it in the course plan (read back from Google Calendar), then removes it the same way. Smoke events an earlier run left behind are removed too; if removing fails, the check fails and says to delete them by hand.
+4. on the agent's deploy only, sends one turn, "List my courses.", and expects `replied` naming the smoke course. If the turn ends because the model couldn't be reached or replied with nothing, it is sent once more. That is one or two model calls per agent deploy (up to four with the retry), which matters at 500 a day;
+5. proposes, approves and runs one calendar event in the smoke course, finds it in the course plan (read back from Google Calendar), then removes it the same way. Smoke events an earlier run left behind are removed too. If removing fails, or the create ended `uncertain` (the event may exist without the plan knowing it), the check fails and says to delete them by hand.
 
-**An expired smoke session, a Calendar connection reading `needs_attention`, or the smoke user's daily model limit is a warning, not a failure.** So is a missing `smoke-session-<env>` secret, until the smoke user is set up. The check skips the steps that need it and prints what to renew. So a quiet weekend can't block a fix being released. Every other result fails the check.
+**Some states are warnings, not failures,** because they say nothing about the release, and blocking it would block the fix for an incident. The API deploys first, so a failure in a later step would also leave a half-finished release (a new API, an old agent and interface). The check skips the steps that need the state and prints why:
+
+| State | How it shows | Skipped |
+|---|---|---|
+| The smoke session expired or ended | `GET /auth/me` answers `401` | every signed-in step |
+| Google Calendar needs reconnecting | `/connections` reads `needs_attention`; or it still reads `connected` and making the event fails with "Reconnect Google Calendar" (the weekly Testing-mode lapse shows only when the token is used) | the calendar round trip |
+| Executions paused (`EXECUTION=disabled`, [Pausing executions](deployment.md#pausing-executions)) | running the proposal answers `503 execution_disabled`; the approved smoke proposal stays unrun | the calendar round trip |
+| The assistant turned off (`MODEL_PROVIDER=disabled`) | `503 assistant_disabled` | the turn |
+| Gemini down, or an empty reply | the turn ends `model_unavailable` or `empty_reply`, and again when sent once more | the turn |
+| The smoke user's daily model limit | the turn is refused (`429 daily_limit_reached`), or ends `daily_limit` partway | the turn |
+| No smoke session stored yet | `smoke-session-<env>` has no version (gcloud says `NOT_FOUND`) | every signed-in step |
+
+Any other error reading the secret, such as a lost permission, **fails** the check, so it can't stop running without anyone noticing. Every other result fails the check too.
 
 Steps 4 and 5 cover S1's path end to end without a full setup's model cost; the full setup is still checked by hand in stage 1.
 

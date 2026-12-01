@@ -18,9 +18,13 @@ Google Calendar test accounts, whose session token the deploy reads from Secret 
    finds it in the course plan (read back from Google Calendar), then removes it the same way.
    Events left by an earlier run that stopped halfway are removed too.
 
-An expired smoke session, a Calendar connection that needs reconnecting, and the smoke user's
-daily model limit are **warnings**: the check skips what needs them and says what to renew,
-so a quiet weekend can't block a fix being released. Anything else that's wrong is a failure.
+Some states are **warnings**, not failures: the check skips what needs them and says why, so
+they can't block the release that fixes an incident. They are an expired smoke session; a
+Calendar connection that needs reconnecting, whether ``/connections`` says so or Google only
+refuses when the event is made; executions paused (``503 execution_disabled``); the assistant
+turned off (``503 assistant_disabled``); the model unreachable or replying with nothing, after
+one retry; and the smoke user's daily model limit, whether the turn is refused (``429``) or
+ends on it. Anything else that's wrong is a failure.
 
 Exit status 0 means no failure (warnings may be printed); 1 means a step failed.
 """
@@ -46,6 +50,23 @@ SESSION_COOKIE = "ca_session"  # the interface's session cookie
 EVENT_PREFIX = "Smoke check"
 PROVIDERS = ("dropbox", "google_calendar", "trello")
 RENEW = "see docs/rollout.md, section 3"
+# A turn that ends on one of these didn't test the release; it is tried once more, then warns.
+MODEL_TROUBLE = {
+    "model_unavailable": "the model couldn't be reached",
+    "empty_reply": "the model replied with nothing",
+}
+CALENDAR_RECONNECT = "Reconnect Google Calendar"
+BY_HAND = f"Delete the {EVENT_PREFIX!r} events from the smoke user's calendar by hand"
+
+
+@dataclass(frozen=True)
+class Ran:
+    """How running a proposal ended: done, a state to warn about, or a failure."""
+
+    done: bool
+    why: str = ""
+    warning: str = ""  # set when it didn't run for a reason that isn't the release's fault
+    uncertain: bool = False  # a change may have happened without being recorded
 
 
 @dataclass(frozen=True)
@@ -55,6 +76,16 @@ class Result:
     step: str
     status: str
     detail: str
+
+
+def _code(response: httpx.Response) -> str:
+    """Return the API's error code, or "" if the body has none."""
+    try:
+        body = response.json()
+    except ValueError:
+        return ""
+    error = body.get("error") if isinstance(body, dict) else None
+    return str(error.get("code", "")) if isinstance(error, dict) else ""
 
 
 def _said(response: httpx.Response) -> str:
@@ -169,40 +200,53 @@ class SmokeCheck:
     def turn(self) -> bool:
         """One turn lists the smoke user's courses."""
         assert self.agent is not None
+        step = "agent turn"
         made = self.api.post("/auth/agent-token", headers=self._auth)
         if made.status_code != httpx.codes.OK:
-            self._note("agent turn", FAIL, f"POST /auth/agent-token got {_said(made)}")
+            self._note(step, FAIL, f"POST /auth/agent-token got {_said(made)}")
             return True
         agent_auth = {"Authorization": f"Bearer {made.json()['token']}"}
         started = self.agent.post("/conversations", json={"title": EVENT_PREFIX}, headers=agent_auth)
         if started.status_code != httpx.codes.CREATED:
-            self._note("agent turn", FAIL, f"starting a conversation got {_said(started)}")
+            self._note(step, FAIL, f"starting a conversation got {_said(started)}")
             return True
-        turn = self.agent.post(
-            f"/conversations/{started.json()['id']}/turns",
-            json={"text": "List my courses."},
-            headers=agent_auth,
-        )
-        if turn.status_code == httpx.codes.TOO_MANY_REQUESTS and "daily_limit" in turn.text:
-            self._note("agent turn", WARN, "the smoke user's daily model limit is used up; skipped")
-            return True
-        if turn.status_code != httpx.codes.OK:
-            self._note("agent turn", FAIL, f"the turn got {_said(turn)}")
-            return True
-        body = turn.json()
-        if body["stop_reason"] != "replied":
-            self._note("agent turn", FAIL, f"the turn ended {body['stop_reason']}")
-        elif self.course.casefold() not in body["reply"].casefold():
-            self._note("agent turn", FAIL, f"the reply doesn't name {self.course!r}")
-        else:
-            self._note("agent turn", PASS, f"replied, naming {self.course!r}")
+        path = f"/conversations/{started.json()['id']}/turns"
+        turn = self.agent.post(path, json={"text": "List my courses."}, headers=agent_auth)
+        if turn.status_code == httpx.codes.OK and turn.json().get("stop_reason") in MODEL_TROUBLE:
+            turn = self.agent.post(path, json={"text": "List my courses."}, headers=agent_auth)
+        self._judge_turn(turn)
         return True
 
-    def _run_proposal(self, changes: list[dict[str, Any]]) -> tuple[bool, str]:
-        """Propose, approve and execute ``changes``; return whether all were done, and why not."""
+    def _judge_turn(self, turn: httpx.Response) -> None:
+        step = "agent turn"
+        code = _code(turn)
+        if code == "assistant_disabled":
+            self._note(step, WARN, "the assistant is turned off on this service (MODEL_PROVIDER); skipped")
+            return
+        if turn.status_code == httpx.codes.TOO_MANY_REQUESTS and "daily_limit" in code:
+            self._note(step, WARN, "the smoke user's daily model limit is used up; skipped")
+            return
+        if turn.status_code != httpx.codes.OK:
+            self._note(step, FAIL, f"the turn got {_said(turn)}")
+            return
+        body = turn.json()
+        stop = body.get("stop_reason")
+        if stop in MODEL_TROUBLE:
+            self._note(step, WARN, f"{MODEL_TROUBLE[stop]}, twice ({stop}); the release wasn't tested by a turn")
+        elif stop == "daily_limit":
+            self._note(step, WARN, "the smoke user's daily model limit ran out during the turn; skipped")
+        elif stop != "replied":
+            self._note(step, FAIL, f"the turn ended {stop}")
+        elif self.course.casefold() not in body["reply"].casefold():
+            self._note(step, FAIL, f"the reply doesn't name {self.course!r}")
+        else:
+            self._note(step, PASS, f"replied, naming {self.course!r}")
+
+    def _run_proposal(self, changes: list[dict[str, Any]]) -> Ran:  # noqa: PLR0911 (each way a run can end)
+        """Propose, approve and execute ``changes``, and say how it ended."""
         made = self.api.post("/proposals", json={"changes": changes}, headers=self._auth)
         if made.status_code != httpx.codes.CREATED:
-            return False, f"proposing got {_said(made)}"
+            return Ran(done=False, why=f"proposing got {_said(made)}")
         proposal = made.json()
         approved = self.api.post(
             f"/proposals/{proposal['id']}/approve",
@@ -210,15 +254,36 @@ class SmokeCheck:
             headers=self._auth,
         )
         if approved.status_code != httpx.codes.OK:
-            return False, f"approving got {_said(approved)}"
+            return Ran(done=False, why=f"approving got {_said(approved)}")
         ran = self.api.post(f"/proposals/{proposal['id']}/execute", headers=self._auth)
+        if _code(ran) == "execution_disabled":
+            return Ran(
+                done=False,
+                why="executions are paused",
+                warning="executions are paused on this service (EXECUTION=disabled); skipped. "
+                "The smoke proposal stays approved and unrun",
+            )
         if ran.status_code != httpx.codes.OK:
-            return False, f"running it got {_said(ran)}"
+            return Ran(done=False, why=f"running it got {_said(ran)}")
         body = ran.json()
-        if body["status"] != "done":
-            outcomes = "; ".join(f"{o['status']}: {o['detail']}" for o in body["outcomes"])
-            return False, f"the proposal ended {body['status']} ({outcomes})"
-        return True, ""
+        if body["status"] == "done":
+            return Ran(done=True)
+        outcomes = body.get("outcomes", [])
+        unfinished = [o for o in outcomes if o["status"] != "completed"]
+        if unfinished and all(o["status"] == "failed" and o["detail"].startswith(CALENDAR_RECONNECT) for o in unfinished):
+            return Ran(
+                done=False,
+                why="Google Calendar needs reconnecting",
+                warning="Google refused the smoke user's Calendar access, though /connections "
+                "read connected (Testing-mode refresh tokens last 7 days); sign in as the smoke "
+                f"user and reconnect it ({RENEW}). Skipped the rest of the calendar step",
+            )
+        listed = "; ".join(f"{o['status']}: {o['detail']}" for o in outcomes)
+        return Ran(
+            done=False,
+            why=f"the proposal ended {body['status']} ({listed})",
+            uncertain=any(o["status"] == "uncertain" for o in outcomes),
+        )
 
     def _smoke_events(self) -> list[dict[str, Any]] | None:
         plan = self.api.get(f"/courses/{self.course}/plan", headers=self._auth)
@@ -233,7 +298,7 @@ class SmokeCheck:
             return True
         title = f"{EVENT_PREFIX} {uuid.uuid4().hex[:8]}"
         start = (datetime.now(UTC) + timedelta(days=1)).replace(minute=0, second=0, microsecond=0)
-        made, why = self._run_proposal(
+        made = self._run_proposal(
             [
                 {
                     "op": "create_event",
@@ -244,19 +309,23 @@ class SmokeCheck:
                 },
             ],
         )
-        if not made:
-            self._note(step, FAIL, f"making the event: {why}")
+        if made.warning:
+            self._note(step, WARN, made.warning)
             return True
-        by_hand = f"Delete the {EVENT_PREFIX!r} events from the smoke user's calendar by hand"
+        if not made.done:
+            # An uncertain create may have left an event that the plan can't show.
+            by_hand = f". {BY_HAND}" if made.uncertain else ""
+            self._note(step, FAIL, f"making the event: {made.why}{by_hand}")
+            return True
         events = self._smoke_events()
         if events is None or not any(e["title"] == title and e["available"] for e in events):
-            self._note(step, FAIL, f"{title!r} was made but the course plan doesn't show it. {by_hand}")
+            self._note(step, FAIL, f"{title!r} was made but the course plan doesn't show it. {BY_HAND}")
             return True
-        removed, why = self._run_proposal(
+        removed = self._run_proposal(
             [{"op": "delete_event", "course": self.course, "event_id": e["id"]} for e in events],
         )
-        if not removed:
-            self._note(step, FAIL, f"removing it: {why}. {by_hand}")
+        if not removed.done:
+            self._note(step, FAIL, f"removing it: {removed.why}. {BY_HAND}")
             return True
         extra = len(events) - 1
         left = f"; also removed {extra} left by an earlier run" if extra else ""

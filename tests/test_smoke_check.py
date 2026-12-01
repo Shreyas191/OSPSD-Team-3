@@ -16,7 +16,7 @@ from calendar_contract import CalendarError
 from calendar_contract import ErrorCode as CalendarErrorCode
 from cloud_storage_service.app import app as api_app
 from cloud_storage_service.connections import Connections, TokenBox, find_connections
-from cloud_storage_service.connectors import Grant
+from cloud_storage_service.connectors import Grant, ReconnectNeededError
 from cloud_storage_service.database import get_database
 from cloud_storage_service.dependencies import get_calendar, get_document_storage, get_issue_tracker
 from cloud_storage_service.fake_verticals import (
@@ -25,7 +25,7 @@ from cloud_storage_service.fake_verticals import (
     InMemoryIssueTracker,
 )
 from cloud_storage_service.identity import DEV_SIGN_IN_ENV_VAR, create_session
-from course_agent_service.model import ModelReply, ScriptedModel
+from course_agent_service.model import ModelError, ModelReply, ScriptedModel, ToolCall
 from course_autopilot_store.models import ProviderConnection, User
 from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
@@ -48,12 +48,21 @@ class FailingDeletes(InMemoryCalendar):
         raise CalendarError(CalendarErrorCode.PROVIDER_ERROR, "Google said no.", retryable=False)
 
 
+class UnconfirmedCreates(InMemoryCalendar):
+    """A calendar whose creates may or may not have happened."""
+
+    def create(self, request: Any) -> Any:
+        """Fail without saying whether it was made."""
+        raise CalendarError(CalendarErrorCode.PROVIDER_ERROR, "No answer.", retryable=False)
+
+
 class Connector:
     """One provider, granting the smoke user's in-memory account."""
 
-    def __init__(self, provider: str, account: object) -> None:
-        """Hold the account every grant reaches."""
+    def __init__(self, provider: str, account: object, *, refused: bool = False) -> None:
+        """Hold the account every grant reaches; ``refused``: the provider refuses the secret."""
         self.provider, self.title, self.account = provider, provider.title(), account
+        self.refused = refused
 
     def authorization_url(self, state: str, code_challenge: str) -> str:
         """Send the browser nowhere real."""
@@ -68,7 +77,9 @@ class Connector:
         return False
 
     def build(self, _secret: dict[str, Any], _save: Any, _cleanup: ExitStack) -> object:
-        """Return the account."""
+        """Return the account, unless the provider refuses the stored secret."""
+        if self.refused:
+            raise ReconnectNeededError
         return self.account
 
     def is_auth_failure(self, _error: BaseException) -> bool:
@@ -96,12 +107,16 @@ class World:
             session.flush()
             self.token, _ = create_session(session, user.id)
         self.reply = f"You have one course: {COURSE}."
+        self.script: list[ModelReply | ModelError] | None = None  # the model's replies, if not ``reply``
+        self.calendar_refused = False  # Google refuses the stored Calendar secret when it's used
         self.box = TokenBox(Fernet.generate_key().decode())
 
     def connections(self) -> Connections:
         """Return the connectors, each reaching the smoke user's current account."""
         accounts = {"dropbox": self.storage, "google_calendar": self.calendar, "trello": self.issues}
-        connectors: dict[str, Any] = {p: Connector(p, a) for p, a in accounts.items()}
+        connectors: dict[str, Any] = {
+            p: Connector(p, a, refused=p == "google_calendar" and self.calendar_refused) for p, a in accounts.items()
+        }
         return Connections(self.box, connectors)
 
     def connect(self, *providers: str) -> None:
@@ -119,9 +134,9 @@ class World:
 
     def check(self, token: str | None = None, *, page: str | None = None) -> SmokeCheck:
         """Return a check of the API, the agent, and an interface showing ``page``."""
-        agent_app.app.dependency_overrides[agent_app.get_model] = lambda: ScriptedModel(
-            [ModelReply(text=self.reply)],
-        )
+        # One model for every turn, so a retried turn gets the next scripted reply.
+        model = ScriptedModel(self.script if self.script is not None else [ModelReply(text=self.reply)])
+        agent_app.app.dependency_overrides.setdefault(agent_app.get_model, lambda: model)
         agent_app.app.dependency_overrides[agent_app.get_api_http] = lambda: self.api
         shown = page if page is not None else f"<h1>Your courses</h1><td>{COURSE}</td>"
         web = httpx.Client(
@@ -283,3 +298,101 @@ def test_without_a_session_the_command_only_warns(
 
     assert smoke_check.main(["--api", "https://api.test"]) == 0
     assert "signed-in checks skipped" in capsys.readouterr().out
+
+
+# ----- States that mustn't block a release: they warn and skip what needs them -----
+
+ALL = ("dropbox", "google_calendar", "trello")
+
+
+def test_paused_executions_warn_instead_of_failing(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """With EXECUTION=disabled the round trip can't run; the release that fixes things must."""
+    world.connect(*ALL)
+    monkeypatch.setenv("EXECUTION", "disabled")
+
+    results = world.check().run()
+
+    assert statuses(results)["calendar round trip"] == WARN
+    assert "executions are paused" in results[-1].detail
+    assert all(r.status != FAIL for r in results)
+
+
+def test_a_calendar_google_refuses_warns_though_it_read_connected(world: World) -> None:
+    """The weekly token lapsed: /connections says connected until the event is made."""
+    world.connect(*ALL)
+    world.calendar_refused = True
+
+    results = world.check().run()
+
+    assert statuses(results)["provider access"] == PASS
+    assert statuses(results)["calendar round trip"] == WARN
+    assert "reconnect it" in results[-1].detail
+
+
+def test_the_assistant_turned_off_warns(world: World) -> None:
+    """MODEL_PROVIDER=disabled answers 503 assistant_disabled: a warning."""
+    world.connect(*ALL)
+
+    def off() -> None:
+        code, msg = "assistant_disabled", "The assistant is turned off"
+        raise agent_app.ServiceUnavailableError(code, msg)
+
+    agent_app.app.dependency_overrides[agent_app.get_model] = off
+
+    results = world.check().run()
+
+    assert statuses(results)["agent turn"] == WARN
+    assert "turned off" in next(r.detail for r in results if r.step == "agent turn")
+    assert statuses(results)["calendar round trip"] == PASS
+
+
+@pytest.mark.parametrize(
+    ("script", "status"),
+    [
+        # Gemini drops the first turn, then answers: the retry passes.
+        ([ModelError("down", retryable=True), ModelReply(text=f"You have one course: {COURSE}.")], PASS),
+        # Down for both tries: a warning, not a failure.
+        ([ModelError("down", retryable=True), ModelError("down", retryable=True)], WARN),
+        # Empty replies (the loop already asks twice per turn), both turns: a warning.
+        ([ModelReply(text="")] * 4, WARN),
+    ],
+)
+def test_model_trouble_is_retried_once_then_warns(
+    world: World,
+    script: list[ModelReply | ModelError],
+    status: str,
+) -> None:
+    """A model that's down or replies with nothing doesn't fail the release."""
+    world.connect(*ALL)
+    world.script = script
+
+    results = world.check().run()
+
+    assert statuses(results)["agent turn"] == status
+
+
+def test_a_turn_that_ends_on_the_daily_limit_warns(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """One call left today: the turn's second call ends it with daily_limit (HTTP 200)."""
+    world.connect(*ALL)
+    monkeypatch.setenv("MODEL_CALLS_PER_USER_PER_DAY", "1")
+    world.script = [
+        ModelReply(tool_calls=(ToolCall(id="t1", name="list_courses", arguments={}),)),
+        ModelReply(text=f"You have one course: {COURSE}."),
+    ]
+
+    results = world.check().run()
+
+    turn = next(r for r in results if r.step == "agent turn")
+    assert turn.status == WARN
+    assert "ran out during the turn" in turn.detail
+
+
+def test_an_uncertain_create_says_to_delete_it_by_hand(world: World) -> None:
+    """The event may exist without being recorded, so the plan can't show it: say so."""
+    world.calendar = UnconfirmedCreates()
+    world.connect(*ALL)
+
+    results = world.check().run()
+
+    assert statuses(results)["calendar round trip"] == FAIL
+    assert "by hand" in results[-1].detail
