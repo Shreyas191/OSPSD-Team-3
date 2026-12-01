@@ -68,3 +68,15 @@ def test_the_getting_started_page_takes_a_new_user_through_s1() -> None:
     ):
         assert step in response.text
     assert 'href="/getting-started"' in client.get("/").text
+
+
+def test_the_getting_started_page_states_the_limits_and_what_is_shared() -> None:
+    """Before a student uploads anything, the page says what is sent to Google and what can't be read."""
+    text = " ".join(client.get("/getting-started").text.split())
+
+    assert "human reviewers may read it" in text
+    assert "Don't put sensitive, confidential or personal information" in text
+    assert "kept for 14 days" in text
+    assert "after 7 days for Google Calendar" in text
+    assert "first 20,000 characters of each file" in text
+    assert "Files over 10 MB can't be read" in text

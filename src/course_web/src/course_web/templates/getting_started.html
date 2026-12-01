@@ -36,8 +36,9 @@ access. Each one brings you back here.</p>
 <ul>
   <li><strong>Dropbox</strong> gives Course Autopilot one folder of its own in your Dropbox
   (under <strong>Apps</strong>). It can't see anything else in your Dropbox.</li>
-  <li><strong>Google Calendar</strong> asks to see and edit events. Deadlines go to your main
-  calendar.</li>
+  <li><strong>Google Calendar</strong> asks to see and edit events. If Google shows a box to
+  tick for your calendar, tick it: without it, connecting fails. Deadlines go to your main
+  calendar. While the app is being tested, Google asks you to connect again after 7 days.</li>
   <li><strong>Trello</strong> then shows <strong>Choose a Trello list</strong>: pick the list
   the cards should go to and choose <strong>Use this list</strong>. Trello asks you to connect
   again after 30 days.</li>
@@ -53,6 +54,9 @@ access. Each one brings you back here.</p>
   <li>Put the syllabus in the course's folder. Other course documents (a schedule, assignment
   sheets) can go there too.</li>
 </ol>
+<p>Files over 10 MB can't be read. The assistant reads only the first 20,000 characters of each
+file (about 3,000 words), so it may miss deadlines near the end of a long syllabus. Split a long
+one into two files, or check the last dates on the review page.</p>
 <p>Reload <strong>Your courses</strong>: the course is listed, with no deadlines yet.</p>
 
 <h2 id="ask">4. Ask the assistant</h2>
@@ -106,13 +110,14 @@ and documents were added.</p>
   <dd>Too many people are asking at once. Try again in a minute.</dd>
 
   <dt>"You've reached today's limit for the assistant"</dt>
-  <dd>Each person can ask about 25 model questions a day, enough for about three course
-  setups. It resets at midnight Pacific time (3 a.m. Eastern). Your courses, approvals and
-  changes still work.</dd>
+  <dd>Each person can set up about three courses a day: the assistant has 25 model calls a day
+  for you, and one request uses several. It resets at midnight Pacific time (3 a.m. Eastern).
+  Your courses, approvals and changes still work.</dd>
 
   <dt>An account says Needs reconnecting</dt>
-  <dd>It no longer accepts Course Autopilot's access, for example after 30 days for Trello, or
-  after you removed the app in that account's settings. Choose <strong>Reconnect</strong>.</dd>
+  <dd>It no longer accepts Course Autopilot's access: after 7 days for Google Calendar while the
+  app is being tested, after 30 days for Trello, or after you removed the app in that account's
+  settings. Choose <strong>Reconnect</strong>.</dd>
 
   <dt>The assistant can't read the syllabus</dt>
   <dd>Use a PDF with selectable text, or save the syllabus as <code>.md</code> or
@@ -123,9 +128,15 @@ and documents were added.</p>
 <ul>
   <li>The assistant only <strong>proposes</strong> changes. It can't approve them or change
   anything itself; only your approval on the review page does.</li>
-  <li>To read a syllabus, its text is sent to Google's Gemini model. We use Gemini's free tier,
-  on which Google may use what it receives to improve its products, so don't put anything in
-  the course folder that you wouldn't want shared that way.</li>
+  <li>The assistant runs on Google's Gemini model, on its free tier. What you type, the text of
+  the course's documents, and your plan's titles are sent to Google. On the free tier, Google
+  uses what it receives to improve its products, and human reviewers may read it, after it has
+  been disconnected from your account. <strong>Don't put sensitive, confidential or personal
+  information in the course folder or your messages.</strong> See
+  <a href="https://aistudio.google.com/docs/terms">Google's terms</a>.</li>
+  <li>We keep your conversations, the proposed changes and what was done, and your connections
+  (their access encrypted) in our database. A backup is made every day and each one is kept for
+  14 days.</li>
   <li>The assistant helps only with your own courses' planning; see
   <a href="https://github.com/Shreyas191/OSPSD-Team-3/blob/hw2/docs/acceptable-use.md">what it
   does and declines</a>.</li>
