@@ -15,7 +15,8 @@ Guide for contributors (people and coding agents) working in this repository. Re
 | `src/course_web/` | The interface: server-rendered pages that call only the agent and API services | No |
 | `src/course_autopilot_store/` | Course Autopilot's tables, migrations and database access | No |
 | `tests/integration/` | Tests against the real Dropbox API (skip without credentials) | Yes |
-| `main.py` | Entry point: starts the HTTP service | No |
+| `main.py`, `agent_main.py`, `web_main.py` | Entry points: start the API service, the agent service and the interface | No |
+| `backup_main.py` | Entry point: backs up the environment's database once, then exits (a Cloud Run job) | No |
 | `tests/e2e/` | Starts `main.py` as a separate process | Yes |
 | `src/*/tests/` | Fast unit tests for each package (Dropbox SDK mocked) | Mocked only |
 | `infra/`, `scripts/` | OpenTofu for Cloud Run, monitoring and secrets; deploy, smoke-check, evaluation and drill scripts | Its secrets and the deploy's Dropbox check |
