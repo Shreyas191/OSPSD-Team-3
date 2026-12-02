@@ -305,6 +305,79 @@
           "model_version": "gemini-3.5-flash-lite"
         }
       ]
+    },
+    "PR #145 after integrating hw2 (fresh wording)": {
+      "prompt_version": "5dea562a",
+      "wording": "fresh",
+      "request": "Could you put everything graded in the {course} syllabus on my calendar and Trello board?",
+      "runs": [
+        {
+          "case": "explicit",
+          "success": true,
+          "seconds": 26.9,
+          "model_calls": 5,
+          "tokens": 10141,
+          "turns": 1,
+          "stop_reasons": [
+            "proposal_ready"
+          ],
+          "failures": [],
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "case": "weeks",
+          "success": true,
+          "seconds": 33.1,
+          "model_calls": 6,
+          "tokens": 12773,
+          "turns": 2,
+          "stop_reasons": [
+            "replied",
+            "proposal_ready"
+          ],
+          "failures": [],
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "case": "table",
+          "success": true,
+          "seconds": 26.7,
+          "model_calls": 5,
+          "tokens": 10060,
+          "turns": 1,
+          "stop_reasons": [
+            "proposal_ready"
+          ],
+          "failures": [],
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "case": "single",
+          "success": true,
+          "seconds": 26.1,
+          "model_calls": 5,
+          "tokens": 9599,
+          "turns": 1,
+          "stop_reasons": [
+            "proposal_ready"
+          ],
+          "failures": [],
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "case": "pacific",
+          "success": true,
+          "seconds": 26.9,
+          "model_calls": 5,
+          "tokens": 9975,
+          "turns": 1,
+          "stop_reasons": [
+            "proposal_ready"
+          ],
+          "failures": [],
+          "model_version": "gemini-3.5-flash-lite"
+        }
+      ]
     }
   }
 }

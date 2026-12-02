@@ -83,3 +83,18 @@ Every proposal was valid on its first try. Compared with before, each setup took
 
 - **An intermittent empty reply.** In 2 of 15 runs since the fix, in different cases, the model returned no text and no tool call. The agent then stops with `empty_reply` ("I didn't get an answer from the assistant; please try again"), and nothing is written. Retrying the model call once before stopping would hide most of these; it's a small change to `loop.py`.
 - **These are our own syllabi.** John's assumption test A1 (#85) used five real ones. The same harness can score them where the files are.
+
+## PR #145 regression run
+
+After integrating `hw2` at `c9d12e6` into the S3 branch, all five S1 cases passed
+against `gemini-3.5-flash-lite` with prompt version `5dea562a` and the same fresh wording.
+The weeks case took one clarification turn before proposing. The other four proposed
+in one turn. The [raw results](evidence/hw3-s1-evaluation.json) include stop reasons.
+
+| Case | Success | Time (s) | Model calls | Tokens |
+|---|---|---:|---:|---:|
+| explicit | yes | 26.9 | 5 | 10,141 |
+| weeks | yes | 33.1 | 6 | 12,773 |
+| table | yes | 26.7 | 5 | 10,060 |
+| single | yes | 26.1 | 5 | 9,599 |
+| pacific | yes | 26.9 | 5 | 9,975 |
