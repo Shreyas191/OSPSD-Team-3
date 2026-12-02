@@ -2,7 +2,7 @@
 
 HW3 Milestone 2, Level 5 (#113; task doc 7.5 and 7.7). This page plans how Course Autopilot reaches its users and how we take it back when something goes wrong, then records the drills that check those plans. The launch it serves and its objectives are in the [readiness record](readiness.md); the failures it prepares for are in the [failure analysis](failure-analysis.md).
 
-**Status (Nov 27):** plan written and reviewed by Shreyas ([#120](https://github.com/Shreyas191/OSPSD-Team-3/pull/120)). The stage dates, the sister team, the daily backup and the execution switch are agreed. The drills in sections 4 to 6 have not run yet; each says what it needs first. The coverage days (section 9) are for the team to confirm.
+**Status (Nov 27):** plan written and reviewed by Shreyas ([#120](https://github.com/Shreyas191/OSPSD-Team-3/pull/120)). The stage dates, the sister team, the daily backup and the execution switch are agreed. The drills in sections 4 to 6 have not run yet; each says what it needs first. The coverage days (section 9) are for the team to confirm. **Nov 30:** the signed-in smoke check (section 3) is in the deploy scripts; it starts running once the smoke user is set up and its session stored.
 
 ## 1. What a release is
 
@@ -71,7 +71,7 @@ Stage 1 needs the proposals and execution (#116), the agent loop, sign-in, provi
 
 ## 3. Production smoke check
 
-What the pipeline checks before a revision gets traffic today, and what #113 asks for:
+What the pipeline checks before a revision gets traffic. The signed-in rows run as the smoke user, once its session is stored (below):
 
 | Check | API service | Agent service | Interface |
 |---|---|---|---|
@@ -80,13 +80,17 @@ What the pipeline checks before a revision gets traffic today, and what #113 ask
 | Database reached and migrated (`/health/database`) | yes | n/a | n/a |
 | Provider access | Dropbox only, with our own account (`/health/provider`) | n/a | n/a |
 | A storage round trip (`scripts/consumer_workflow.py`) | yes | n/a | n/a |
-| Sign-in | **missing**: needs #96 | **missing** | **missing** |
-| S1 | **missing** | **missing** | **missing** |
+| Sign-in: the stored session is accepted, none is refused | yes | yes | yes |
+| Provider access: Dropbox, Google Calendar and Trello connected | yes | yes | yes |
+| The signed-in course list shows the smoke course | n/a | n/a | yes |
+| One turn, "List my courses.", names the smoke course | n/a | yes | n/a |
+| S1's write path: an event proposed, approved, run, read back and removed | yes | yes | yes |
 
-**Plan, once sign-in (#96) and provider connections (#98–#101) exist,** the same on `test` and `demo`. There is no shortcut sign-in, since dev sign-in is never on `demo`:
+**How the signed-in check works** ([`scripts/smoke_check.py`](https://github.com/Shreyas191/OSPSD-Team-3/blob/hw2/scripts/smoke_check.py), run by [`scripts/smoke_signed_in.sh`](https://github.com/Shreyas191/OSPSD-Team-3/blob/hw2/scripts/smoke_signed_in.sh) from each deploy script), the same on `test` and `demo`. There is no shortcut sign-in, since dev sign-in is never on `demo`:
 
 - **A smoke user** with its own Google, Dropbox and Trello test accounts signs in once through the interface, the real way.
-- **Its session token** goes into Secret Manager as `smoke-session-<env>`, readable only by the deployer.
+- **Apply `infra/smoke.tf` first.** Each deploy script runs this check, so the secret and the deployer's access to it must exist before the check is merged. Without access, Secret Manager answers the deployer `PERMISSION_DENIED` even for a secret that doesn't exist, and the check fails the deploy. With access and no version yet, it answers `NOT_FOUND`, and the check skips.
+- **Its session token** goes into Secret Manager as `smoke-session-<env>`, readable only by the deployer (`infra/smoke.tf`, which shows the command). The token is the `ca_session` cookie's value after signing in. The smoke user's Dropbox needs `Apps/Course Autopilot/Course Autopilot/Smoke Test/` with any readable file in it: the first `Course Autopilot` is the folder of the App folder app people connect to (#155), the second is where the API looks for courses.
 - **A session ends after 24 hours idle or 7 days in all.** So whoever is on duty keeps it alive with one call at the start of the day (`GET /auth/me` with it). That step goes into the runbook along with the smoke check.
 - **On Dec 1,** someone signs in as the smoke user again and reconnects its Calendar, which covers launch week. The Google OAuth app is in Testing mode, where refresh tokens expire after 7 days, so the Calendar connection lapses weekly too.
 
@@ -94,12 +98,26 @@ After each deploy, before traffic moves, the smoke check:
 
 1. checks that the stored session is accepted (`GET /auth/me`), and that a request without one is refused (`401`). It never signs out, which would end the stored session;
 2. checks each provider connection reads as `connected`;
-3. sends one turn, "List my courses", and expects `replied` naming the smoke course. That is one or two model calls per deploy, which matters at 500 a day;
-4. proposes and executes one calendar event in the smoke user's calendar, checks the read-back, then removes it.
+3. on the interface's deploy only, loads the signed-in course list and expects the smoke course, which the API reads from the smoke user's Dropbox;
+4. on the agent's deploy only, sends one turn, "List my courses.", and expects `replied` naming the smoke course. If the turn ends because the model couldn't be reached or replied with nothing, it is sent once more. That is one or two model calls per agent deploy (up to four with the retry), which matters at 500 a day;
+5. proposes, approves and runs one calendar event in the smoke course, finds it in the course plan (read back from Google Calendar), then removes it the same way. Smoke events an earlier run left behind are removed too. If removing fails, or the create ended `uncertain` (the event may exist without the plan knowing it), the check fails and says to delete them by hand.
 
-**An expired smoke session, or a Calendar connection reading `needs_attention`, is a warning, not a failure.** The check skips the steps that need it and prints what to renew. So a quiet weekend can't block a fix being released. Every other result fails the check.
+**Some states are warnings, not failures,** because they say nothing about the release, and blocking it would block the fix for an incident. The API deploys first, so a failure in a later step would also leave a half-finished release (a new API, an old agent and interface). The check skips the steps that need the state and prints why:
 
-Steps 3 and 4 cover S1's path end to end without a full setup's model cost. Until then, S1 is checked by hand in stage 1.
+| State | How it shows | Skipped |
+|---|---|---|
+| The smoke session expired or ended | `GET /auth/me` answers `401` | every signed-in step |
+| Google Calendar needs reconnecting | `/connections` reads `needs_attention`; or it still reads `connected` and making the event fails with "Reconnect Google Calendar" (the weekly Testing-mode lapse shows only when the token is used) | the calendar round trip |
+| Executions paused (`EXECUTION=disabled`, [Pausing executions](deployment.md#pausing-executions)) | running the proposal answers `503 execution_disabled`; the approved smoke proposal stays unrun | the calendar round trip |
+| The assistant turned off (`MODEL_PROVIDER=disabled`) | `503 assistant_disabled` | the turn |
+| The assistant full (every running and queued place taken) | `429 assistant_busy` | the turn |
+| Gemini down, or an empty reply | the turn ends `model_unavailable` or `empty_reply`, and again when sent once more | the turn |
+| The smoke user's daily model limit | the turn is refused (`429 daily_limit_reached`), or ends `daily_limit` partway | the turn |
+| No smoke session stored yet | `smoke-session-<env>` has no version (gcloud says `NOT_FOUND`) | every signed-in step |
+
+Any other error reading the secret, such as a lost permission, **fails** the check, so it can't stop running without anyone noticing. Every other result fails the check too.
+
+Steps 4 and 5 cover S1's path end to end without a full setup's model cost; the full setup is still checked by hand in stage 1.
 
 ## 4. Release rollback
 
