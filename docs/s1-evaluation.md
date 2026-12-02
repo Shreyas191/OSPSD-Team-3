@@ -20,7 +20,7 @@ HW3 Milestone 2, Level 3 (#103). Key scenario S1: a student asks Course Autopilo
   - every item has a card;
   - there's a `course plan.md`;
   - nothing was updated or deleted, and the student's existing records are untouched.
-- **Recorded per run** ([raw results](evidence/s1-evaluation.json)): success, wall time, model calls, tokens, turns, stop reasons and every failure. Also recorded: the model version (from the run record) and the **prompt version**, a hash of the system prompt and tool specs.
+- **Recorded per run** ([raw results](evidence/hw3-s1-evaluation.json)): success, wall time, model calls, tokens, turns, stop reasons and every failure. Also recorded: the model version (from the run record) and the **prompt version**, a hash of the system prompt and tool specs.
 
 All runs below used `gemini-3.5-flash-lite` on the `test` key, on Nov 28, 2026, paced under the free tier's 15 calls per minute.
 
@@ -81,7 +81,7 @@ Every proposal was valid on its first try. Compared with before, each setup took
 
 ## After the S2 merge
 
-The shared loop and prompt were checked again on Dec 1, 2026. Prompt `ecab0fc8` says to preserve exact class start/end times and use the 30-minute lead-in only for a deadline at one stated time. With the established fresh wording, S1 passed **5 of 5** cases, including the week-based quiz and the Pacific-time course. The baseline wording passed 3 of 5; `weeks` and `single` ended with an empty model reply after two retries. The preceding prompt (`d3373aaf`) had also produced one wrong quiz time and one empty reply with baseline wording. All three runs are retained in the [raw results](evidence/s1-evaluation.json).
+The shared loop and prompt were checked again on Dec 1, 2026. Prompt `ecab0fc8` says to preserve exact class start/end times and use the 30-minute lead-in only for a deadline at one stated time. With the established fresh wording, S1 passed **5 of 5** cases, including the week-based quiz and the Pacific-time course. The baseline wording passed 3 of 5; `weeks` and `single` ended with an empty model reply after two retries. The preceding prompt (`d3373aaf`) had also produced one wrong quiz time and one empty reply with baseline wording. All three runs are retained in the [raw results](evidence/hw3-s1-evaluation.json).
 
 ## Still open
 

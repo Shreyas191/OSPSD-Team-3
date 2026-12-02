@@ -21,7 +21,7 @@ With `GEMINI_API_KEY` set in the environment, run:
 uv run python scripts/s2_eval.py --out /tmp/s2-evaluation-run.json
 ```
 
-The evaluator defaults to five independent runs per case and uses the S1 pacing and prompt hash. Keep each run's output separate, then add it to the evidence rather than overwriting earlier attempts. The [original evidence](evidence/s2-evaluation.json) and [merge follow-up evidence](evidence/s2-merge-followup.json) retain the model version, prompt version, wall time, model calls, tokens, turns, stop reasons and failures.
+The evaluator defaults to five independent runs per case and uses the S1 pacing and prompt hash. Keep each run's output separate, then add it to the evidence rather than overwriting earlier attempts. The [original evidence](evidence/hw3-s2-evaluation.json) and [merge follow-up evidence](evidence/s2-merge-followup.json) retain the model version, prompt version, wall time, model calls, tokens, turns, stop reasons and failures.
 
 ## Prompt iteration
 

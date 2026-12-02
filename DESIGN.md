@@ -289,8 +289,8 @@ This chapter describes the HW3 Milestone 1 composition. One API operation, `POST
   - the report file `/bug-reports/f49644be535b40c8b458a688aef5f666.md` in Dropbox;
   - Trello card `6afce1b0f7149de4bd44659e`;
   - Google Calendar event `f2c9v7313ton9afoq0blku2b4k`, Nov 18 10:00–10:30 ET.
-- **Deployed failure run** on Nov 17 with `CALENDAR_IMPL=failing`: `503 provider_unavailable`, `"step": "calendar"`, with the issue and the file undone and confirmed gone from Trello and Dropbox ([evidence](docs/evidence/failure-run.md)).
-- **Deployed swap run** on Nov 17: the calendar implementation was changed from `team5` to our controlled `fake` by configuration alone, and the workflow returned `201` ([evidence](docs/evidence/swap-run.md)). The swap is not to a second *team's* implementation: neither other calendar team's package installs alongside Team 5's (see [H1](#hw3-open-questions)).
+- **Deployed failure run** on Nov 17 with `CALENDAR_IMPL=failing`: `503 provider_unavailable`, `"step": "calendar"`, with the issue and the file undone and confirmed gone from Trello and Dropbox ([evidence](docs/evidence/hw3-failure-run.md)).
+- **Deployed swap run** on Nov 17: the calendar implementation was changed from `team5` to our controlled `fake` by configuration alone, and the workflow returned `201` ([evidence](docs/evidence/hw3-swap-run.md)). The swap is not to a second *team's* implementation: neither other calendar team's package installs alongside Team 5's (see [H1](#hw3-open-questions)).
 - Reviewed on Nov 18 within the team (Victor Wang) and by another team (Team 4). Every comment and its disposition is recorded in [HW3 review](#hw3-review).
 
 ### HW3: how the system fits together
@@ -427,12 +427,12 @@ The same request with `CALENDAR_IMPL=failing` stops at step 4 with `CalendarErro
   - **Failure:** on test with `CALENDAR_IMPL=failing`, the caller gets the documented error naming `calendar`, and both providers show no leftover records.
   - **Swap:** change `CALENDAR_IMPL` (or `ISSUE_TRACKER_IMPL`) to a second team's package and repeat the composition check, with no code change.
   - **Recorded so far:** composition on the deployed test service, Nov 17, revision `cloud-storage-service-test-00035-z4g` (the configuration now serving as `rel-3d16d2f`), `report_id` `f49644be535b40c8b458a688aef5f666`:
-    - Dropbox: the file's metadata and contents were read back through the deployed API ("# Login fails after password reset", 257 bytes); its ID, size, time and etag match the `201` response ([screenshot](docs/evidence/composition-dropbox-file.webp));
+    - Dropbox: the file's metadata and contents were read back through the deployed API ("# Login fails after password reset", 257 bytes); its ID, size, time and etag match the `201` response ([screenshot](docs/evidence/hw3-composition-dropbox-file.webp));
     - Trello: the card was read directly from Trello with Team 4's provider;
-    - Trello: the card was also seen on the board in the **Incoming** list ([screenshot](docs/evidence/composition-trello-card.webp)).
-    - Google Calendar: the event "Triage: Login fails after password reset (issue 6afce1b0f7149de4bd44659e)" is in the test account's calendar on Wed Nov 18, 10:00–10:30 (GMT-5), with the issue ID matching the Trello card ([screenshot](docs/evidence/composition-calendar-event.png)).
-  - **Failure, recorded Nov 17** on test (revision `cloud-storage-service-test-00037-rgn`, `CALENDAR_IMPL=failing`, issue tracker real): `503 provider_unavailable`, `"step": "calendar"`, `undone` listed the issue and the file, and `left_behind` was empty. Afterwards Dropbox answered `404` for the file and Trello `not_found` for the card. Request, response and checks: [docs/evidence/failure-run.md](docs/evidence/failure-run.md).
-  - **Swap, recorded Nov 17** on test (revision `cloud-storage-service-test-00039-7kp`): only `CALENDAR_IMPL` changed, from `team5` to `fake`, giving `201` with the event now from the in-memory implementation (UUID ID, UTC times) while storage and the issue tracker stayed real. [docs/evidence/swap-run.md](docs/evidence/swap-run.md).
+    - Trello: the card was also seen on the board in the **Incoming** list ([screenshot](docs/evidence/hw3-composition-trello-card.webp)).
+    - Google Calendar: the event "Triage: Login fails after password reset (issue 6afce1b0f7149de4bd44659e)" is in the test account's calendar on Wed Nov 18, 10:00–10:30 (GMT-5), with the issue ID matching the Trello card ([screenshot](docs/evidence/hw3-composition-calendar-event.png)).
+  - **Failure, recorded Nov 17** on test (revision `cloud-storage-service-test-00037-rgn`, `CALENDAR_IMPL=failing`, issue tracker real): `503 provider_unavailable`, `"step": "calendar"`, `undone` listed the issue and the file, and `left_behind` was empty. Afterwards Dropbox answered `404` for the file and Trello `not_found` for the card. Request, response and checks: [docs/evidence/hw3-failure-run.md](docs/evidence/hw3-failure-run.md).
+  - **Swap, recorded Nov 17** on test (revision `cloud-storage-service-test-00039-7kp`): only `CALENDAR_IMPL` changed, from `team5` to `fake`, giving `201` with the event now from the in-memory implementation (UUID ID, UTC times) while storage and the issue tracker stayed real. [docs/evidence/hw3-swap-run.md](docs/evidence/hw3-swap-run.md).
 
 ### HW3 review
 
