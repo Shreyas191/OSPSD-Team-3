@@ -23,7 +23,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Any
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import quote, urlencode, urlsplit
 
 import httpx
 from fastapi import Depends, FastAPI, Form, Request, Response
@@ -38,11 +38,12 @@ from course_web.backend import (
     Api,
     BackendError,
     ChatEntry,
+    Plan,
     Proposal,
     TrelloList,
 )
 from course_web.config import Settings
-from course_web.views import STATUSES, change_views
+from course_web.views import REMOVALS, STATUSES, change_views, courses_to_look_up
 
 logger = logging.getLogger(__name__)
 
@@ -226,18 +227,42 @@ def _delete_cookie(request: Request, response: Response, name: str) -> None:
     )
 
 
+NEW_ISSUE_URL = "https://github.com/Shreyas191/OSPSD-Team-3/issues/new"
+
+
+def _support_url(release: str) -> str:
+    """Return the link that opens a prefilled, public support issue (docs/rollout.md, section 9).
+
+    Nothing about the person or the page they are on goes into the link. It prefills text
+    rather than naming an issue template: GitHub reads templates from the default branch only,
+    and applies a label from a link only for people who may label issues.
+    """
+    body = (
+        "**This issue is public.** Please leave out anything personal: email addresses, "
+        "grades, syllabus text, and screenshots of a calendar or board.\n\n"
+        "**What were you trying to do?**\n\n\n"
+        "**What happened, and what did the page say?**\n\n\n"
+        "**When was it (with your time zone)?**\n\n\n"
+        f"Release: {release}\n"
+    )
+    query = urlencode({"title": "Support: ", "body": body}, quote_via=quote)
+    return f"{NEW_ISSUE_URL}?{query}"
+
+
 def render(
     request: Request,
     template: str,
     context: dict[str, Any] | None = None,
     status_code: int = 200,
 ) -> HTMLResponse:
-    """Render a page with the values every page needs: the release and a CSRF value."""
+    """Render a page with what every page needs: the release, the support link, a CSRF value."""
     csrf = request.cookies.get(CSRF_COOKIE) or secrets.token_urlsafe(32)
+    release = _release()[:7]
+    values = {"release": release, "support_url": _support_url(release), "csrf_token": csrf}
     response = templates.TemplateResponse(
         request,
         template,
-        {"release": _release()[:7], "csrf_token": csrf, **(context or {})},
+        {**values, **(context or {})},
         status_code=status_code,
     )
     if CSRF_COOKIE not in request.cookies:
@@ -682,6 +707,8 @@ NOTICES = {
     "paused": "Making changes is paused on this site right now. Your approval is kept: "
     "try again later.",
     "none_kept": "You unchecked every change, so the proposal was rejected. Nothing was changed.",
+    "none_checked": "Nothing was checked, so nothing was approved. Check the changes you want, "
+    "or reject all of them.",
     "settled": "Thanks. That change is recorded.",
     "kept_old_open": "Here are the changes you kept. Nothing has been approved yet. The "
     "earlier proposal couldn't be rejected, so it's still open, with these changes and the ones "
@@ -833,9 +860,30 @@ def _proposal_url(proposal_id: str, notice: str = "", conversation: str = "") ->
     return f"/proposals/{proposal_id}" + (f"?{urlencode(query)}" if query else "")
 
 
-def _proposal_page(
+def _plans(api: Api, token: str, proposal: Proposal) -> dict[str, Plan | None] | None:
+    """Look up what a pending proposal's changes would change or remove, to show by name.
+
+    Only before the person decides: it reads their calendar and board. A course that can't be
+    looked up is None, so the page still shows, and says so. Nothing more is tried once the
+    API can't be reached.
+    """
+    if proposal.status != "pending":
+        return None
+    plans: dict[str, Plan | None] = {}
+    for course in courses_to_look_up(proposal.changes):
+        try:
+            plans[course] = api.course_plan(token, course)
+        except BackendError as e:
+            plans[course] = None
+            if e.code == "unreachable":
+                break
+    return plans
+
+
+def _proposal_page(  # noqa: PLR0913 (what the page shows)
     request: Request,
     proposal: Proposal,
+    plans: dict[str, Plan | None] | None = None,
     notice: str = "",
     conversation: str = "",
     status_code: int = 200,
@@ -845,7 +893,8 @@ def _proposal_page(
         "proposal.html",
         {
             "proposal": proposal,
-            "changes": change_views(proposal.changes, proposal.outcomes),
+            "changes": change_views(proposal.changes, proposal.outcomes, plans),
+            "removes": any(c.get("op") in REMOVALS for c in proposal.changes),
             "status_text": STATUSES.get(proposal.status, proposal.status),
             "notice": notice,
             "conversation": conversation,
@@ -900,7 +949,8 @@ def proposal_page(
     except BackendError as e:
         return _proposal_error(request, e, proposal_id)
     conversation = conversation if _valid_id(conversation) else ""
-    return _proposal_page(request, proposal, NOTICES.get(notice, ""), conversation)
+    plans = _plans(api, token, proposal)
+    return _proposal_page(request, proposal, plans, NOTICES.get(notice, ""), conversation)
 
 
 @app.post("/proposals/{proposal_id}/approve", response_model=None)
@@ -958,6 +1008,12 @@ def approve(  # noqa: PLR0911 (each outcome of approving)
                 back_label="Back to the proposal",
             )
         kept = sorted({int(k) for k in keep or [] if int(k) < len(proposal.changes)})
+        if not kept and any(c.get("op") in REMOVALS for c in proposal.changes):
+            # Removals start unchecked, so none checked may mean "I missed them", not "no".
+            return RedirectResponse(
+                _proposal_url(proposal_id, "none_checked", conversation),
+                status_code=303,
+            )
         if not kept:
             api.reject(token, proposal_id)
             return RedirectResponse(
@@ -1089,6 +1145,12 @@ def resolve(  # noqa: PLR0913 (the change, the person's answer and the page)
         return _proposal_error(request, e, proposal_id)
     url = _proposal_url(proposal_id, "settled", _conversation(conversation_id))
     return RedirectResponse(url, status_code=303)
+
+
+@app.get("/getting-started", response_class=HTMLResponse)
+def getting_started(request: Request) -> HTMLResponse:
+    """Render the getting-started page: from signing in to a finished first course (S1)."""
+    return render(request, "getting_started.html", {"signed_in": SESSION_COOKIE in request.cookies})
 
 
 @app.get("/health")

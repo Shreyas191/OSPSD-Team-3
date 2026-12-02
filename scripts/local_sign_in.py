@@ -16,7 +16,7 @@ No token is printed, written to a file or put in a URL this script controls.
 
 - Google OAuth client (sign-in and Calendar): ``http://localhost:8765/callback`` and
   ``http://localhost:8765/connections/google_calendar/callback``;
-- Dropbox app: ``http://localhost:8765/connections/dropbox/callback``;
+- Dropbox App folder app: ``http://localhost:8765/connections/dropbox/callback``;
 - Trello Power-Up: allowed origin ``http://localhost:8765``.
 
 **Run the API** in one terminal (secrets go straight from Secret Manager into the
@@ -26,6 +26,7 @@ environment; a local SQLite file stands in for Neon)::
     export GOOGLE_OAUTH_CLIENT_SECRET="$(gcloud secrets versions access latest --secret=google-oauth-client-secret)"
     export SIGN_IN_REDIRECT_URI=http://localhost:8765/callback
     export CALENDAR_CONNECT_REDIRECT_URI=http://localhost:8765/connections/google_calendar/callback
+    export DROPBOX_CONNECT_APP_KEY=<the App folder app's key>
     export DROPBOX_CONNECT_REDIRECT_URI=http://localhost:8765/connections/dropbox/callback
     export TRELLO_CONNECT_API_KEY=<the Power-Up's API key>
     export TRELLO_CONNECT_RETURN_URL=http://localhost:8765/connections/trello/callback

@@ -12,9 +12,11 @@ They let the service run, and the workflow be tested, without Trello or Google C
 Each one is chosen through configuration (see :mod:`verticals`), never by editing code.
 """
 
+import time
 import uuid
+from collections.abc import Callable
 
-from calendar_contract import CalendarError, CreateEvent, Event, ReplaceEvent
+from calendar_contract import CalendarError, CalendarService, CreateEvent, Event, ReplaceEvent
 from calendar_contract import ErrorCode as CalendarErrorCode
 from cloud_storage_api import DocumentStorage, FileInfo
 from cloud_storage_api.errors import ConflictError, NotFoundError
@@ -146,6 +148,45 @@ class InMemoryCalendar:
         """Delete the event, or raise ``not_found`` if it does not exist."""
         self._existing(event_id)
         del self._events[event_id]
+
+
+class SlowCalendar:
+    """A ``CalendarService`` that waits a set time before each call to another one.
+
+    The load test's slow dependency (#111): the calls still reach the real calendar, so they
+    succeed, only later.
+    """
+
+    def __init__(
+        self,
+        inner: CalendarService,
+        delay_seconds: float,
+        sleep: Callable[[float], None] = time.sleep,
+    ) -> None:
+        """Delay every call to ``inner`` by ``delay_seconds``."""
+        self._inner = inner
+        self._delay = delay_seconds
+        self._sleep = sleep
+
+    def create(self, request: CreateEvent) -> Event:
+        """Wait, then create."""
+        self._sleep(self._delay)
+        return self._inner.create(request)
+
+    def get(self, event_id: str) -> Event:
+        """Wait, then read."""
+        self._sleep(self._delay)
+        return self._inner.get(event_id)
+
+    def replace(self, event_id: str, request: ReplaceEvent) -> Event:
+        """Wait, then replace."""
+        self._sleep(self._delay)
+        return self._inner.replace(event_id, request)
+
+    def delete(self, event_id: str) -> None:
+        """Wait, then delete."""
+        self._sleep(self._delay)
+        self._inner.delete(event_id)
 
 
 class FailingCalendar:

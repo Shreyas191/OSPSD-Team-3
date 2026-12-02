@@ -28,7 +28,7 @@ resource "google_cloud_run_v2_service" "service" {
     }
 
     dynamic "volumes" {
-      for_each = local.impl[each.key].calendar == "team5" ? ["calendar-token"] : []
+      for_each = contains(["team5", "slow"], local.impl[each.key].calendar) ? ["calendar-token"] : []
       content {
         name = volumes.value
         secret {
@@ -103,14 +103,14 @@ resource "google_cloud_run_v2_service" "service" {
 
       # Team 5's calendar package reads the token from a file; mounted only when it runs.
       dynamic "env" {
-        for_each = local.impl[each.key].calendar == "team5" ? ["CALENDAR_TOKEN_FILE"] : []
+        for_each = contains(["team5", "slow"], local.impl[each.key].calendar) ? ["CALENDAR_TOKEN_FILE"] : []
         content {
           name  = env.value
           value = "${local.calendar_token_dir}/${local.calendar_token_file}"
         }
       }
       dynamic "volume_mounts" {
-        for_each = local.impl[each.key].calendar == "team5" ? ["calendar-token"] : []
+        for_each = contains(["team5", "slow"], local.impl[each.key].calendar) ? ["calendar-token"] : []
         content {
           name       = volume_mounts.value
           mount_path = local.calendar_token_dir

@@ -61,6 +61,9 @@ page="$(curl -sf --max-time 60 "${candidate}/")"
 grep -q '<h1>Course Autopilot</h1>' <<<"${page}" || { echo "GET / is not the start page" >&2; exit 1; }
 grep -q "release <code>${sha:0:7}</code>" <<<"${page}" || { echo "GET / doesn't name release ${sha:0:7}" >&2; exit 1; }
 echo "GET / -> the start page, release ${sha:0:7}"
+api="$(gcloud run services describe "cloud-storage-service-${env}" --project="${project}" \
+  --region="${region}" --format='value(status.url)')"
+scripts/smoke_signed_in.sh "${env}" "${project}" --api "${api}" --web "${candidate}"
 
 echo "== Smoke check passed; sending all traffic to ${tag}"
 gcloud run services update-traffic "${service}" \

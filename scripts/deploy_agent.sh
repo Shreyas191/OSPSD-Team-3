@@ -54,6 +54,9 @@ echo "== Smoke-checking ${candidate}"
 code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 "${candidate}/health")"
 echo "GET /health -> ${code}"
 [ "${code}" = "200" ]
+api="$(gcloud run services describe "cloud-storage-service-${env}" --project="${project}" \
+  --region="${region}" --format='value(status.url)')"
+scripts/smoke_signed_in.sh "${env}" "${project}" --api "${api}" --agent "${candidate}"
 
 echo "== Smoke check passed; sending all traffic to ${tag}"
 gcloud run services update-traffic "${service}" \

@@ -103,9 +103,9 @@ variable "vertical_implementations" {
   validation {
     condition = alltrue([
       for impl in values(var.vertical_implementations) :
-      contains(["team4", "fake", "failing"], impl.issue_tracker) && contains(["team5", "fake", "failing"], impl.calendar)
+      contains(["team4", "fake", "failing"], impl.issue_tracker) && contains(["team5", "fake", "failing", "slow"], impl.calendar)
     ])
-    error_message = "issue_tracker must be team4, fake or failing; calendar must be team5, fake or failing."
+    error_message = "issue_tracker must be team4, fake or failing; calendar must be team5, fake, failing or slow."
   }
 }
 
@@ -165,8 +165,9 @@ variable "sign_in_redirect_uris" {
 }
 
 variable "connections" {
-  description = "Environments where people connect their own providers (connections.tf), with each provider's return URL; a provider whose URL is empty isn't offered. Add an environment only after token-encryption-key-<env> has a value."
+  description = "Environments where people connect their own providers (connections.tf), with each provider's return URL; a provider whose URL (or, for Dropbox and Trello, app key) is empty isn't offered. Add an environment only after token-encryption-key-<env> has a value."
   type = map(object({
+    dropbox_app_key       = optional(string, "")
     dropbox_redirect_uri  = optional(string, "")
     calendar_redirect_uri = optional(string, "")
     trello_api_key        = optional(string, "")

@@ -205,7 +205,7 @@ This section is written before Level 4 is built. It assumes the proposed web int
 | API service → providers | The user's own provider token, decrypted in memory for that request only | The provider, with the narrow scopes we asked for | `change_outcomes`, `external_records` |
 | Agent service → Gemini | `GEMINI_API_KEY`, readable only by the agent identity | Not applicable: the model can't act; it only produces text and tool calls | Execution records (tool calls, policy decisions, stop reason) |
 
-**The HW2 and Milestone 1 routes** (`/files`, `/workflows/bug-report`) stay public and unauthenticated, as the shared storage contract and its conformance suite require. They run on **our** test accounts (one Dropbox app per environment, our Trello board, our Google test account) and never on a student's connection: a provider client built from a student's token is created only inside an authenticated product request, so these routes can't reach student data.
+**The HW2 and Milestone 1 routes** (`/files`, `/workflows/bug-report`) stay public and unauthenticated, as the shared storage contract and its conformance suite require. They run on **our** test accounts (our Dropbox account, which test and demo share through one Full Dropbox app ([#156](https://github.com/Shreyas191/OSPSD-Team-3/issues/156)), our Trello board, our Google test account) and never on a student's connection: a provider client built from a student's token is created only inside an authenticated product request, so these routes can't reach student data.
 
 The agent service is a real boundary only because its identity can't read any provider token or the database URL (`infra/agent.tf`), and the API service accepts nothing from it that it wouldn't accept from a browser.
 
@@ -314,7 +314,7 @@ flowchart LR
     wf -->|"2 · IssueProvider<br/>(issue-tracker-contract v1.1.0)"| it["ISSUE_TRACKER_IMPL<br/>team4 · fake · failing"]
     wf -->|"3 · CalendarService<br/>(calendar-contract v0.1.0)"| cal["CALENDAR_IMPL<br/>team5 · fake · failing"]
   end
-  ds --> dbx[("Dropbox app folder<br/>/bug-reports/")]
+  ds --> dbx[("Dropbox account, shared by test and demo<br/>/bug-reports/")]
   it -->|"Team 4's TrelloIssueProvider"| trello[("Trello test board")]
   cal -->|"Team 5's team5-calendar"| gcal[("Google Calendar<br/>shared test account")]
   sm[["Secret Manager"]] -.->|"read when an instance starts"| svc
@@ -324,7 +324,7 @@ The three verticals run in one process. Each box on the right is a package. The 
 
 | Vertical | Shared contract (tag) | Implementation we run | Chosen by | Test account and where its credentials live |
 |---|---|---|---|---|
-| Cloud storage | `cloud_storage_api` [`0.3.1`](https://github.com/Dayana20/ospsd26-cloud-storage/tree/0.3.1) (Dayana20/ospsd26-cloud-storage) | Ours: `DropboxDocumentStorage` (`v0.3.0`) | Always ours (`app.py`) | One Dropbox app per environment; `dropbox-*-<env>` in Secret Manager; locally `.env` and `.dropbox_token.json` |
+| Cloud storage | `cloud_storage_api` [`0.3.1`](https://github.com/Dayana20/ospsd26-cloud-storage/tree/0.3.1) (Dayana20/ospsd26-cloud-storage) | Ours: `DropboxDocumentStorage` (`v0.3.0`) | Always ours (`app.py`) | One Dropbox app (OSPSD, Full Dropbox) and one account for both environments ([#156](https://github.com/Shreyas191/OSPSD-Team-3/issues/156)); `dropbox-*-<env>` in Secret Manager; locally `.env` and `.dropbox_token.json` |
 | Issue tracker | `issue-tracker-contract` `issue-tracker-contract-v1.1.0` (Tyler-Arciniaga/OSPSD-Team-4, `contract/`) | Team 4: `team-4-issue-tracker-trello` `team-4-issue-tracker-trello-v1.0.0` | `ISSUE_TRACKER_IMPL` | Our Trello test board; `trello-{api-key,token,list-id}-test` in Secret Manager; locally `.env` |
 | Calendar | `calendar-contract` `v0.1.0` (Airbus-A330/OSPSD-Calendar) | Team 5: `team5-calendar` `team5-calendar-v0.1.0` | `CALENDAR_IMPL` | Google account `shareddrive1515@gmail.com`, as a test user of our OAuth app; `calendar-token-test` in Secret Manager, mounted as a file; locally `~/.config/ospsd-team3/token.json` |
 

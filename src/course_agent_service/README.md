@@ -10,6 +10,8 @@ interface and the API service, where the language model enters the system.
 - **Loop** (`loop.py`): calls the model, runs its tool calls, and stops on a reply, a stored
   proposal, an invalid proposal after two corrections, a limit (8 model calls, 60 s, 200,000
   tokens per turn), a model or API failure, or cancellation. The stop reasons are tabled there.
+  If a document was longer than the 20,000 characters the API returns, code (not the model)
+  adds a note to the reply that its end wasn't read (#152).
 - **Tools** (`tools.py`): `list_courses`, `list_course_documents`, `read_document`,
   `get_course_plan` (reads) and `propose_changes` (stores a pending proposal). Each parses its
   arguments into typed objects before calling the API service.
