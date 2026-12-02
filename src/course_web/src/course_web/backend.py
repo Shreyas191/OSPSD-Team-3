@@ -17,9 +17,11 @@ from urllib.parse import quote
 import httpx
 
 TIMEOUT_SECONDS = 20.0
-# A turn runs up to 60 s at the agent (loop.py), after waiting for a free slot; executing a
+# A turn waits up to 60 s for a free slot at the agent, starts no model call after 60 s of its
+# own, and cuts a running call off at 30 s: about 150 s, plus a tool call. Giving up sooner
+# would say the agent is unreachable while the turn still finishes and is saved. Executing a
 # proposal is one write and one read-back per change. Cloud Run allows a request 300 s.
-AGENT_TIMEOUT_SECONDS = 150.0
+AGENT_TIMEOUT_SECONDS = 180.0
 EXECUTE_TIMEOUT_SECONDS = 240.0
 # Looking up what a change would remove: the page shows without it if this takes longer.
 PLAN_TIMEOUT_SECONDS = 10.0
