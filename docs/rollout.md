@@ -197,11 +197,11 @@ The queries use a read-only database role (section 9). Each run also writes one 
 
 | Day (Dec) | On duty | Backup |
 |---|---|---|
-| Tue 2 | John | Shreyas |
-| Wed 3 | Shreyas | Zesan |
-| Thu 4 | Zesan | Jing |
-| Fri 5 | Jing | Victor |
-| Sat 6 | Victor | John |
+| Wed 2 | John | Shreyas |
+| Thu 3 | Shreyas | Zesan |
+| Fri 4 | Zesan | Jing |
+| Sat 5 | Jing | Victor |
+| Sun 6 | Victor | John |
 
 - **Hours:** 9:00–21:00 Eastern. Outside them, alerts still email the team and are handled the next morning. If something unsafe happens overnight, whoever sees it first turns the assistant off (section 2), which needs no other decision.
 - **The on-duty person:**
@@ -231,5 +231,25 @@ The queries use a read-only database role (section 9). Each run also writes one 
 | Agent release rollback | pending | | |
 | Game day (model key rejected) | pending | | |
 | Neon restore into a throwaway branch | pending | | |
-| Stage 1: our team on `demo` | pending | | |
+| Stage 1: our team on `demo` | Dec 1 (in progress) | **1 of 5 people**, with help: every date correct, but not "with no help". See below | Getting-started page (#146) |
 | Stage 2: sister team on `demo` | pending | | |
+
+### Stage 1, first run (Dec 1)
+
+Shreyas, on `demo`, release `3d8e253`, with their own Google and Trello accounts and their own Dropbox connected through the new App folder app (#155). The course was a made-up one with four dated items, so the right dates were known beforehand.
+
+| Check | Result |
+|---|---|
+| Connections | Sign-in, Google Calendar, Trello and Dropbox all connected |
+| Assistant turn | `proposal_ready` in 19 s, 6 model calls, 8 changes |
+| Execution | `done` in 12.5 s: 8 of 8 completed, none failed or uncertain |
+| Dates | All four events and three card dates correct, in Eastern time; an 11:59 PM deadline stayed on its day |
+| Errors | No error-level log lines on `demo` from the release's deploy to the end of the run |
+
+**What it doesn't show:**
+
+- **It wasn't unassisted.** The course folder was first in the wrong place: it must be in the second `Course Autopilot` folder, inside the one Dropbox makes for the app. The first attempt ended with a reply and no proposal (the folder answered 404), and nothing was changed. #146's page gives the full path.
+- **The dates were compared with the syllabus after the run, not before approval.** Approving makes the changes at once, so the review page is the last chance to check them.
+- **Not checked:** the text of the plan document the run wrote.
+
+The other four people's runs are still to do.
