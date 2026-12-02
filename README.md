@@ -32,7 +32,7 @@ The repository delivers one thing: an HTTP service for storing files in Dropbox.
   3. [`dropbox_impl.py`](src/dropbox_client_impl/src/dropbox_client_impl/dropbox_impl.py): `DropboxClient`, which makes the Dropbox SDK call.
   4. [`dropbox_client_impl/errors.py`](src/dropbox_client_impl/src/dropbox_client_impl/errors.py) turns Dropbox failures into those exceptions, and [`cloud_storage_service/errors.py`](src/cloud_storage_service/src/cloud_storage_service/errors.py) turns the exceptions into HTTP error responses.
 - **Use it:** [`TUTORIAL.md`](TUTORIAL.md) runs every operation with real requests and responses.
-- **Design and what changed while building it:** [`DESIGN.md`](DESIGN.md).
+- **Design:** [`DESIGN.md`](DESIGN.md) (HW3 composition) and [the HW2 storage service design](docs/design-hw2.md), including what changed while building it.
 - **Operate the deployed service** (what runs, which version, health, logs, rollback): [`docs/operations.md`](docs/operations.md).
 - **Contribute:** read [`AGENTS.md`](AGENTS.md) for the code map, constraints and checks.
 
@@ -59,6 +59,10 @@ $ curl -s -X POST "$B/files" -F file=@report.txt -F path=/ospsd-tutorial/Docs/re
 $ curl -s "$B/files/metadata?path=/ospsd-tutorial/Docs/missing.txt"
 {"error":{"code":"not_found","message":"No file or folder at '/ospsd-tutorial/Docs/missing.txt'"}}
 ```
+
+### Composed workflow (HW3)
+
+`POST /workflows/bug-report` with `{"title", "description", "reporter"}` saves the report in Dropbox, opens an issue (Team 4's Trello implementation) and books a triage event (Team 5's Google Calendar implementation), each through its shared contract, and returns all three records (`201`). If a step fails, the earlier steps are undone and the error names the failed `step`. Which team's implementation runs is configuration (`ISSUE_TRACKER_IMPL`, `CALENDAR_IMPL`). Usage, errors and retry behaviour: [docs/composed-workflow.md](docs/composed-workflow.md).
 
 ## Deployed service
 

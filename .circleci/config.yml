@@ -251,6 +251,10 @@ jobs:
 
   # Job 8: Deploy that exact image, by digest, to one environment, then smoke-check it.
   # Traffic moves to the new revision only if the smoke check passes (scripts/deploy.sh).
+  # Every workflow entry sets `serial-group`, one per environment, so one release at a time
+  # changes that environment. While a newer pipeline's deploy waits or runs, CircleCI skips an
+  # older one ("not run"); the newer commit already contains it. The groups must differ: CircleCI
+  # allows each one only once per workflow.
   deploy:
     parameters:
       environment:
@@ -273,6 +277,24 @@ jobs:
             digest="$(gcloud artifacts docker images describe "${IMAGE_REPO}:${CIRCLE_SHA1}" \
               --format='value(image_summary.digest)')"
             scripts/deploy.sh << parameters.environment >> "${IMAGE_REPO}@${digest}" "${CIRCLE_SHA1}"
+      - run:
+          name: "Deploy the agent service for << parameters.environment >> and smoke-check it"
+          command: |
+            digest="$(gcloud artifacts docker images describe "${IMAGE_REPO}:${CIRCLE_SHA1}" \
+              --format='value(image_summary.digest)')"
+            scripts/deploy_agent.sh << parameters.environment >> "${IMAGE_REPO}@${digest}" "${CIRCLE_SHA1}"
+      - run:
+          name: "Deploy the interface for << parameters.environment >> and smoke-check it"
+          command: |
+            digest="$(gcloud artifacts docker images describe "${IMAGE_REPO}:${CIRCLE_SHA1}" \
+              --format='value(image_summary.digest)')"
+            scripts/deploy_web.sh << parameters.environment >> "${IMAGE_REPO}@${digest}" "${CIRCLE_SHA1}"
+      - run:
+          name: "Point the database backup job for << parameters.environment >> at this release"
+          command: |
+            digest="$(gcloud artifacts docker images describe "${IMAGE_REPO}:${CIRCLE_SHA1}" \
+              --format='value(image_summary.digest)')"
+            scripts/deploy_backup_job.sh << parameters.environment >> "${IMAGE_REPO}@${digest}"
 
   # Job 9: The vertical's shared conformance suite, against our real HTTP app running on an
   # in-memory storage client (tests/memory_client.py). No network, no credentials.
@@ -413,6 +435,7 @@ workflows:
       - deploy:
           name: deploy_test
           environment: test
+          serial-group: << pipeline.project.slug >>/deploy-test
           requires: [release_image]
           context: gcp-deploy
           filters:
@@ -421,6 +444,7 @@ workflows:
       - deploy:
           name: deploy_demo
           environment: demo
+          serial-group: << pipeline.project.slug >>/deploy-demo
           requires: [deploy_test]
           context: gcp-deploy
           filters:
@@ -510,6 +534,7 @@ workflows:
       - deploy:
           name: deploy_test
           environment: test
+          serial-group: << pipeline.project.slug >>/deploy-test
           requires: [release_image]
           context: gcp-deploy
           filters:
@@ -518,6 +543,7 @@ workflows:
       - deploy:
           name: deploy_demo
           environment: demo
+          serial-group: << pipeline.project.slug >>/deploy-demo
           requires: [deploy_test]
           context: gcp-deploy
           filters:

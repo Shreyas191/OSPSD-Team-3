@@ -20,6 +20,7 @@ theme:
 
 nav:
   - 'Overview': 'index.md'
+  - 'HW2 Design': 'design-hw2.md'
   - 'Operating the Service': 'operations.md'
   - 'Architecture': 'component.md'
   - 'Workflow': 'workflow.md'
@@ -38,6 +39,16 @@ nav:
   - 'Telemetry Walkthrough': 'telemetry-walkthrough.md'
   - 'Fault Injection': 'fault-injection.md'
   - 'Synthetic Probe': 'synthetic-probe.md'
+  - 'Composed Workflow (HW3)': 'composed-workflow.md'
+  - 'Database Backup (HW3)': 'database-backup.md'
+  - 'Launch Readiness (HW3)': 'readiness.md'
+  - 'Failure Analysis (HW3)': 'failure-analysis.md'
+  - 'Assumption Tests (HW3)': 'assumption-tests.md'
+  - 'Rollout and Recovery (HW3)': 'rollout.md'
+  - 'Acceptable Use (HW3)': 'acceptable-use.md'
+  - 'Security Tests (HW3)': 'security-tests.md'
+  - 'S1 Task Evaluation (HW3)': 's1-evaluation.md'
+  - 'Adversarial Evaluation (HW3)': 'adversarial-evaluation.md'
   - 'API Reference':
     - 'Cloud Storage Client API': 'api/cloud_storage_client_api.md'
     - 'Dropbox Client Implementation': 'api/dropbox_client_impl.md'

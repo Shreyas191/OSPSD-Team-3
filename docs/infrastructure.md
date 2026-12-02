@@ -17,6 +17,7 @@ The service keeps no state of its own; every file lives in Dropbox. So it needs 
 | Runtime service account per environment (`storage-run-test`, `storage-run-demo`) | 2 | Identity each service runs as; reads only its own 3 secrets | The services would share one identity, so test could read demo's Dropbox credentials |
 | Deployer service account (`storage-deployer`) | 1 | Identity CI deploys with: push images, deploy revisions of these two services, nothing else | CI would need a person's or the owner's credentials |
 | Secrets (`dropbox-app-key-<env>`, `dropbox-app-secret-<env>`, `dropbox-refresh-token-<env>`) | 6 | Dropbox credentials, read by Cloud Run when an instance starts | The service stops at startup ("Startup failed: ... missing DROPBOX_...") |
+| HW3 secrets on test (`trello-api-key-test`, `trello-token-test`, `trello-list-id-test`, `calendar-token-test`) | 4 | Credentials for Team 4's Trello and Team 5's Google Calendar implementations, for our own test board and test account ([composition](#hw3-other-teams-implementations)) | Only when test runs `team4`/`team5`: the service stops at startup |
 | Public invoker binding (`allUsers` → `run.invoker`) | 2 | Graders and the conformance suite can call the API | Every caller needs a Google identity |
 
 Settings that matter (all in [`infra/variables.tf`](https://github.com/Shreyas191/OSPSD-Team-3/blob/hw2/infra/variables.tf)):
@@ -90,6 +91,8 @@ tofu init -backend-config="bucket=<project-id>-tofu-state"
 
 In the team's project, use the values of the last apply. `alert_email` is not in the repository, so ask the owner for it. A different value shows in `tofu plan` as a change.
 
+**Plan and apply only with the current `terraform.tfvars`, the one the last apply used, never an older copy.** Optional settings such as `database_backup_environments`, `connections` or `sign_in_redirect_uris` exist only in that file, so a copy without them plans to destroy what they created. On Nov 28, a copy from the day before planned to destroy demo's nightly database backup (10 resources). Before applying, read the plan's "to destroy" count. If it destroys anything you didn't mean to, stop: the file is out of date, so get the current one from the owner and plan again.
+
 The secrets must have a value before Cloud Run can start a revision that reads them, so apply in two steps:
 
 1. **Create the APIs and the empty secrets, then add the values.**
@@ -137,6 +140,67 @@ tofu plan                               # must report: No changes.
 A second `plan` with unchanged inputs must show **no changes**. If it shows any, something outside OpenTofu changed a managed setting; read the diff before applying.
 
 Until the pipeline (item 2.6) deploys a release, the services run Google's `hello` image, which answers every path with a placeholder page. The pipeline deploys on every push to `hw2`, and it is set up for the team's project (`GCP_PROJECT_ID` in `.circleci/config.yml`), so a copy in another project gets no release from it. See [Release Pipeline](release-pipeline.md).
+
+## HW3: other teams' implementations
+
+The composed workflow (`POST /workflows/bug-report`) runs Team 4's Trello implementation and Team 5's Google Calendar implementation inside our service, against **our own** Trello board and Google test account. Which one runs is `vertical_implementations` per environment (default: `fake` for both, everywhere); the credentials are in [`infra/composition.tf`](https://github.com/Shreyas191/OSPSD-Team-3/blob/hw2/infra/composition.tf), and only environments in `composition_environments` (default: `test`) get them. Secrets are mounted only on an environment that runs `team4` or `team5`, so the order below keeps every revision startable:
+
+1. **Create the empty secrets.** Apply with the defaults. The only change to the services is `ISSUE_TRACKER_IMPL=fake` and `CALENDAR_IMPL=fake`, which is what they already run.
+
+   ```bash
+   tofu plan -out=composition.tfplan   # 8 to add, 2 to change, 0 to destroy
+   tofu apply composition.tfplan
+   ```
+
+2. **Add the values**, from the machine that has them. Nothing is printed or saved in shell history.
+
+   - Trello (the project owner, from the repository's `.env`: the API key of a Trello app on the test account, a token authorized with `expiration=never&scope=read,write`, and the ID of the board list new issues go in):
+
+     ```bash
+     set -a; . ./.env; set +a
+     printf '%s' "$TRELLO_API_KEY" | gcloud secrets versions add trello-api-key-test --data-file=-
+     printf '%s' "$TRELLO_TOKEN"   | gcloud secrets versions add trello-token-test   --data-file=-
+     printf '%s' "$TRELLO_LIST_ID" | gcloud secrets versions add trello-list-id-test --data-file=-
+     ```
+
+   - Google token (whoever ran `python -m team5_calendar.authorize`; see [#72](https://github.com/Shreyas191/OSPSD-Team-3/issues/72)). To let someone other than the owner add it, put their account in `calendar_token_uploaders` in `terraform.tfvars` and apply: they can then add versions but never read the secret.
+
+     ```bash
+     gcloud secrets versions add calendar-token-test --project ospsd-team3 \
+       --data-file="$HOME/.config/ospsd-team3/token.json"
+     ```
+
+3. **Switch test to the real implementations.** In `terraform.tfvars`:
+
+   ```hcl
+   vertical_implementations = { test = { issue_tracker = "team4", calendar = "team5" } }
+   ```
+
+   `tofu plan` must show only the test service changing: the two settings, three `TRELLO_*` secret references, `CALENDAR_TOKEN_FILE`, and the token volume. Apply it. The new revision starts with the real providers; if it cannot start (a missing value), Cloud Run keeps serving the previous revision.
+
+**Renewing the Google token.** Google expires it after 7 days while the OAuth app is in Testing. Re-run `team5_calendar.authorize` and step 2's `gcloud secrets versions add`; new instances read `latest`. To pick it up at once, deploy a new revision (or let instances scale to zero).
+
+**Demonstrating a failure.** Set `calendar = "failing"` (or `issue_tracker = "failing"`) for test and apply; the endpoint then returns the error naming the failed step. `failing` is refused on demo.
+
+## HW3 Milestone 2: database and agent service
+
+**Database (`infra/database.tf`).** The product's state lives in a Neon Postgres project, `course-autopilot`. Each environment has its own Neon branch (test uses `test`, demo uses `production`) and its own secret, `database-url-<env>`, readable only by that environment's API runtime identity. The API service reads it as `DATABASE_URL`, applies any pending migration at startup (an advisory lock lets instances that start together take turns), and reports the result at `GET /health/database`, which the deploy's smoke check calls. The value is piped from the Neon CLI, so it never appears on screen or in a file:
+
+```bash
+neon connection-string <branch> --project-id <neon project id> --pooled \
+  | gcloud secrets versions add database-url-<env> --project ospsd-team3 --data-file=-
+```
+
+**Agent service (`infra/agent.tf`).** One Cloud Run service per environment, `course-agent-<env>`, running the same image as the API service with `agent_main.py` as its entry point. OpenTofu creates it with Google's placeholder image and that image's own command; the pipeline sets both our image and `python agent_main.py` on each deploy, so OpenTofu ignores both afterwards. It has its own runtime identity (`agent-run-<env>`) that can read no provider secret: the agent reaches Dropbox, Trello and Google Calendar only through the API service, whose URL it gets as `API_BASE_URL`. `MODEL_PROVIDER` comes from `agent_model_provider` and stays `disabled` until the Gemini key is in Secret Manager. The key lives in `gemini-api-key-<env>`, readable only by that environment's agent identity, and is mounted as `GEMINI_API_KEY` only when the environment runs `gemini`. Add it from a hidden prompt, never by pasting it on the command line:
+
+```bash
+read -rs GEMINI_KEY && printf %s "$GEMINI_KEY" \
+  | gcloud secrets versions add gemini-api-key-<env> --project ospsd-team3 --data-file=- ; unset GEMINI_KEY
+```
+
+The pipeline deploys the agent service right after the API service in each environment (`scripts/deploy_agent.sh`): a new revision with no traffic, `GET /health` on its own URL, then all traffic. Apply `infra/agent.tf` before the first release that includes it; until then the deploy step reports that the service doesn't exist yet and skips it.
+
+**Interface (`infra/web.tf`).** One Cloud Run service per environment, `course-web-<env>`, running the same image with `web_main.py` as its entry point; OpenTofu and the pipeline split the image and command between them as for the agent service. Its runtime identity (`web-run-<env>`) can read no secret: the interface holds only the browser's session cookie and gets its data from the API and agent services (DESIGN.md, P4). It is public, since students open it in a browser. The pipeline deploys it after the agent service (`scripts/deploy_web.sh`). Before moving traffic, the smoke check requires `GET /health` to answer `200` and `GET /` to be our start page naming the release being deployed. Cloud Run serves each service at two addresses; the interface uses its deterministic one, `https://course-web-<env>-<project number>.<region>.run.app`, given to it as `PUBLIC_URL`, and redirects page requests on the other address there, so cookies and OAuth callbacks share one host. The `web_service_urls` output gives that address: put `<address>/auth/callback` in `sign_in_redirect_uris`, and use the same address for the connections' redirect URIs. A revision's tag URL isn't redirected, so the smoke check runs on the new revision. Apply `infra/web.tf` before the first release that includes it; until then the deploy step skips it in the same way.
 
 ## Roll back a release
 
