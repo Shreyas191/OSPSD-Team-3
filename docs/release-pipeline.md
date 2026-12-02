@@ -73,7 +73,7 @@ Then run the same smoke check against the service URL to confirm it works again:
 uv run --no-project --with httpx python scripts/consumer_workflow.py <service url>
 ```
 
-**What rollback can't undo:** it restores code and configuration, not data. Files a faulty release created, changed or deleted in the environment's Dropbox app folder stay as they are. To find them, search the service's logs for the faulty revision's requests (each log carries the revision) and compare with Dropbox's own file history; Dropbox keeps deleted files restorable for 30 days.
+**What rollback can't undo:** it restores code and configuration, not data. Files a faulty release created, changed or deleted in Dropbox stay as they are, and since test and demo use the same Dropbox account, a release on test can already have changed demo's files. To find them, search the service's logs for the faulty revision's requests (each log carries the revision) and compare with Dropbox's own file history; Dropbox keeps deleted files restorable for 30 days.
 
 ## If two pipelines run at once
 

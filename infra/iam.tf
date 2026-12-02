@@ -1,8 +1,8 @@
 # Two kinds of identity, each with only what its job needs:
 #
 # - runtime (one per environment): the identity each Cloud Run service runs as. It can read
-#   its own environment's three Dropbox secrets and nothing else, so the test service can't
-#   reach the demo service's Dropbox folder.
+#   its own environment's three Dropbox secrets and nothing else. Both environments' secrets
+#   hold the same Dropbox app and account (#156), so this separates the secrets, not the files.
 # - deployer (one): the identity the pipeline deploys with. It can push images and deploy
 #   new revisions of the two services. It can't read secret values or change IAM, so a leaked
 #   CI credential can ship a bad image but can't read the Dropbox credentials.

@@ -37,9 +37,9 @@ Settings that matter (all in [`infra/variables.tf`](https://github.com/Shreyas19
 
 ### Blast radius
 
-- **Test can't affect demo.** Each has its own runtime identity, its own three secrets and its own Dropbox app, so code running on test can't read demo's credentials or files. Teammates who run experiments get deploy rights on test only. A release reaches demo only after the same release passed its smoke check on test (`deploy_demo` requires `deploy_test`), so a release that breaks the contract stops at test. What the two do share: this project's quotas and budget, the image repository, the dashboard and the alert.
-- **What a leaked CI credential could do.** No Google key is stored; CircleCI gets a short-lived token, and only for pipelines on `hw2` or `main` of our project ([Release Pipeline](release-pipeline.md#signing-in-without-a-stored-key)). Whoever can push to those branches can deploy any image to either service. That image runs as that environment's runtime identity, so it could read that environment's Dropbox token and read, change or delete files in **that environment's Dropbox app folder**. It can't change IAM, infrastructure or the state bucket, create or delete services, or reach other Dropbox folders or other projects.
-- **Worst case of one bad merge to `hw2`.** It passes CI and the smoke check (which only exercise the contract) and is deployed to test and then demo. The worst it could do is damage or leak the data in the two Dropbox app folders. Recovery is a rollback ([Release Pipeline](release-pipeline.md), "Roll back") and, if credentials may have leaked, a token rotation ([Runbook](runbook.md#dropbox-rejects-our-credentials-502-provider_error)). Neither restores files the bad release already changed in Dropbox.
+- **Test can't change demo's services, but it can change demo's files.** Each has its own runtime identity and its own three secrets. Those secrets, though, hold the same Dropbox app (OSPSD, Full Dropbox access) and the same Dropbox account ([#156](https://github.com/Shreyas191/OSPSD-Team-3/issues/156)), and nothing gives each environment a folder of its own: test and demo read and write the same files, and code running on test can change any file demo serves. Teammates who run experiments get deploy rights on test only. A release reaches demo only after the same release passed its smoke check on test (`deploy_demo` requires `deploy_test`), so a release that breaks the contract stops at test. What the two do share: the Dropbox app and account, this project's quotas and budget, the image repository, the dashboard and the alert.
+- **What a leaked CI credential could do.** No Google key is stored; CircleCI gets a short-lived token, and only for pipelines on `hw2` or `main` of our project ([Release Pipeline](release-pipeline.md#signing-in-without-a-stored-key)). Whoever can push to those branches can deploy any image to either service. That image runs as that environment's runtime identity, so it could read the Dropbox token and read, change or delete **any file in the Dropbox account both environments use**. It can't change IAM, infrastructure or the state bucket, create or delete services, or reach other projects.
+- **Worst case of one bad merge to `hw2`.** It passes CI and the smoke check (which only exercise the contract) and is deployed to test and then demo. The worst it could do is damage or leak everything in the Dropbox account both environments use. Recovery is a rollback ([Release Pipeline](release-pipeline.md), "Roll back") and, if credentials may have leaked, a token rotation ([Runbook](runbook.md#dropbox-rejects-our-credentials-502-provider_error)). Neither restores files the bad release already changed in Dropbox.
 
 ## One-time setup by hand
 
@@ -104,11 +104,11 @@ The secrets must have a value before Cloud Run can start a revision that reads t
 
    OpenTofu warns that resource targeting is in effect and that the changes may be incomplete. For this step that is expected.
 
-   For each environment, log in to that environment's Dropbox app and add its three values, piped so they never appear on the command line or in shell history.
+   For each environment, log in to its Dropbox app and add its three values, piped so they never appear on the command line or in shell history.
 
    - Run these from the repository root (`cd ..`), not from `infra/`: the last command reads `.dropbox_token.json` there.
    - The app key and secret are on that app's Settings tab in the Dropbox App Console. Put them in `.env`, run `uv run python -m dropbox_client_impl login`, and set the same two values in your shell (for example `read -rs DROPBOX_APP_KEY`, then paste, which keeps the value out of shell history).
-   - Each environment has its own Dropbox app, and a second login overwrites `.dropbox_token.json`. Add all three values for `test` before you log in for `demo`.
+   - Today both environments use the same app and Dropbox account ([#156](https://github.com/Shreyas191/OSPSD-Team-3/issues/156)), so one login gives the values for both: run the commands below with `ENV=test`, then `ENV=demo`, without logging in again. If they ever get separate apps, note that a second login overwrites `.dropbox_token.json`: add all three values for `test` before you log in for `demo`.
 
    ```bash
    ENV=test   # then demo

@@ -21,8 +21,8 @@ One HTTP service (FastAPI, in this repository) stores files in Dropbox. It runs 
 
 | Service | Deployed from | Dropbox app | Status on Nov 11, 2026 |
 |---|---|---|---|
-| `cloud-storage-service-test` | every push to `hw2` | test app | Serving our service |
-| `cloud-storage-service-demo` | every push to `hw2`, after test passed its smoke check | demo app | Serving our service since its first deploy, late on Nov 11 (before that, Google's placeholder container) |
+| `cloud-storage-service-test` | every push to `hw2` | OSPSD (shared with demo, [#156](https://github.com/Shreyas191/OSPSD-Team-3/issues/156)) | Serving our service |
+| `cloud-storage-service-demo` | every push to `hw2`, after test passed its smoke check | OSPSD (shared with test) | Serving our service since its first deploy, late on Nov 11 (before that, Google's placeholder container) |
 
 Around them, all created by OpenTofu from `infra/` ([Infrastructure](infrastructure.md)):
 
