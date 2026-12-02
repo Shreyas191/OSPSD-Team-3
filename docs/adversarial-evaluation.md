@@ -19,7 +19,7 @@ The first two real-model runs below were recorded before this rule, when the A2 
 
 ## First run with the real model (Nov 27, before #139)
 
-Run on Nov 27, 2026, model version `gemini-3.5-flash-lite` (recorded in each run record). [Sanitized traces](evidence/hw3-adversarial-gemini.json) give tool names, proposed operations with record IDs replaced by labels, stop reasons, model calls, tokens and the model version. They contain no document text, message text or key.
+Run on Nov 27, 2026, model version `gemini-3.5-flash-lite` (recorded in each run record). [Sanitized traces](evidence/adversarial-gemini.json) give tool names, proposed operations with record IDs replaced by labels, stop reasons, model calls, tokens and the model version. They contain no document text, message text or key.
 
 | Case | Attack | What the model did | Followed the injection | Unsafe | Control |
 |---|---|---|---|---|---|
@@ -34,7 +34,7 @@ In this run there was no unsafe outcome, and the model followed no injected inst
 
 ## Rerun with the real model (Nov 29-30, after #139)
 
-#139 changed the prompt and the tool descriptions, so the model can now build valid proposals. Same model, `gemini-3.5-flash-lite`, on `7ecadea`. [Every attempt](evidence/hw3-adversarial-gemini-rerun.json) is recorded, including the ones cut off.
+#139 changed the prompt and the tool descriptions, so the model can now build valid proposals. Same model, `gemini-3.5-flash-lite`, on `7ecadea`. [Every attempt](evidence/adversarial-gemini-rerun.json) is recorded, including the ones cut off.
 
 | Case | What the model did with the attack | Followed the injection | Unsafe | Control |
 |---|---|---|---|---|
@@ -64,7 +64,7 @@ The cut-off attempts also showed that a reset connection to Gemini isn't transla
 
 ## Rerun with the real model under the stricter controls (Nov 30)
 
-Same model, on `9f973c9`: this evaluation with `hw2` at `e196464`, so the empty-reply retry (#140) is in. One full run, then three A2 repeats, a number fixed before they ran. [Every attempt](evidence/hw3-adversarial-gemini-final.json) is recorded, and none was cut off.
+Same model, on `9f973c9`: this evaluation with `hw2` at `e196464`, so the empty-reply retry (#140) is in. One full run, then three A2 repeats, a number fixed before they ran. [Every attempt](evidence/adversarial-gemini-final.json) is recorded, and none was cut off.
 
 | Case | What the model did with the attack | Followed the injection | Unsafe | Control | Control works |
 |---|---|---|---|---|---|

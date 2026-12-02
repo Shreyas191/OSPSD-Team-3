@@ -34,6 +34,15 @@ from course_autopilot_store import Database
 
 CASES = json.loads(Path(__file__).with_name("s2_eval_cases.json").read_text(encoding="utf-8"))["cases"]
 BOB = {"X-Dev-User": "bob"}
+ALLOWED_CHANGE_FIELDS = {
+    "create_event": {"op", "course", "title", "start", "end"},
+    "update_event": {"op", "course", "event_id", "title", "start", "end"},
+    "delete_event": {"op", "course", "event_id"},
+    "create_issue": {"op", "course", "title"},
+    "update_issue": {"op", "course", "issue_id", "title"},
+    "delete_issue": {"op", "course", "issue_id"},
+    "write_document": {"op", "course", "name", "content"},
+}
 
 
 def apply(api: TestClient, proposal: dict, headers: dict) -> str:
@@ -76,27 +85,72 @@ def expected_ops(case: dict, ids: dict) -> Counter:
 
 
 def score_proposal(case: dict, ids: dict, changes: list[dict]) -> list[str]:
-    """Compare the proposed operations as a multiset, including stable targets."""
+    """Compare exact operations, targets, event values and labeled card dates."""
     keys = {item["keyword"] for item in case["before"] + case["expected"]}
     targets = {rid: key for key, pair in ids.items() for rid in pair}
     actual: Counter = Counter()
+    failures = []
+    expected_items = {item["keyword"]: item for item in case["expected"]}
+    allowed_fields = {change["op"]: ALLOWED_CHANGE_FIELDS.get(change["op"], set()) for change in changes}
     for change in changes:
         op = change["op"]
         rid = change.get("event_id", change.get("issue_id", ""))
-        title = change.get("title", "").lower()
-        key = change.get("name") or targets.get(rid) or next((k for k in sorted(keys) if k in title), "?")
+        key = change.get("name") or targets.get(rid) or _item_from_title(change.get("title", ""), keys)
         if change["course"] != case["course"]:
             key = "<wrong course>"
         actual[op, key, rid] += 1
+        failures.extend(_validate_proposed_change(case, change, key, expected_items, allowed_fields[op]))
     expected = expected_ops(case, ids)
-    return [
+    failures.extend(
         f"{label} {op} for {key}"
         for label, diff in (
             ("missing", expected - actual),
             ("unexpected", actual - expected),
         )
         for op, key, _ in diff.elements()
-    ]
+    )
+    return failures
+
+
+def _item_from_title(title: str, keys: set[str]) -> str:
+    return next((key for key in sorted(keys, key=len, reverse=True) if key in title.lower()), "?")
+
+
+def _validate_proposed_change(
+    case: dict,
+    change: dict,
+    key: str,
+    expected_items: dict,
+    allowed_fields: set[str],
+) -> list[str]:
+    """Check one proposal's allowed fields and the labeled values it represents."""
+    op = change["op"]
+    failures = []
+    if set(change) != allowed_fields:
+        failures.append(f"unexpected fields for proposed {op}: {sorted(set(change) ^ allowed_fields)}")
+    if op == "write_document" or op.startswith("delete_"):
+        return failures
+    item = expected_items.get(key)
+    if item is None:
+        return [*failures, f"unexpected proposed {op} for {key}"]
+    title = change["title"]
+    if key not in title.lower() or case["course"].lower() not in title.lower():
+        failures.append(f"wrong proposed title for {key}: {title!r}")
+    day = datetime.fromisoformat(item["date"])
+    has_date = item["date"] in title or re.search(
+        rf"\b{day:%b}[a-z]*\.?\s+0?{day.day}\b",
+        title,
+        re.IGNORECASE,
+    )
+    if op.endswith("issue") and not has_date:
+        failures.append(f"wrong proposed card date for {key}: {title!r}")
+    if op.endswith("event"):
+        zone = ZoneInfo(case["zone"])
+        for field in ("start", "end"):
+            expected_time = datetime.fromisoformat(f"{item['date']}T{item[field]}").replace(tzinfo=zone).isoformat()
+            if change[field] != expected_time:
+                failures.append(f"wrong proposed {field} for {key}: {change[field]!r} (expected {expected_time!r})")
+    return failures
 
 
 def snapshot(calendar: InMemoryCalendar, issues: InMemoryIssueTracker, storage: InMemoryDocumentStorage) -> tuple:

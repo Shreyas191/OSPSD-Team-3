@@ -18,10 +18,10 @@ The model interprets syllabus dates and matches syllabus items to plan entries. 
 With `GEMINI_API_KEY` set in the environment, run:
 
 ```bash
-uv run python scripts/s2_eval.py --out docs/evidence/hw3-s2-evaluation.json
+uv run python scripts/s2_eval.py --out /tmp/s2-evaluation-run.json
 ```
 
-The evaluator defaults to five independent runs per case and uses the S1 pacing and prompt hash. The [raw evidence](evidence/hw3-s2-evaluation.json) records the model version, prompt version, wall time, model calls, tokens, turns, stop reasons and failures.
+The evaluator defaults to five independent runs per case and uses the S1 pacing and prompt hash. Keep each run's output separate, then add it to the evidence rather than overwriting earlier attempts. The [original evidence](evidence/s2-evaluation.json) and [merge follow-up evidence](evidence/s2-merge-followup.json) retain the model version, prompt version, wall time, model calls, tokens, turns, stop reasons and failures.
 
 ## Prompt iteration
 
@@ -31,24 +31,15 @@ The current prompt distinguishes an initial setup from a revision even after the
 
 In the next iteration (`f39fed83`), three clarification attempts reached the student's answer and then got an empty reply from Gemini. A diagnostic run passed through approval and execution. The first revision run proposed every expected event and card change, plus an extra document write. The raw evidence retains all of these scored runs.
 
-The final prompt limits calendar and board requests to those providers. The agent also retries one empty reply when continuing a conversation. That call uses the normal budget and turn limits.
+The final prompt limits calendar and board requests to those providers. It tells the model to keep stated class times exact and use the 30-minute lead-in only for a single-time deadline. The agent retries up to two empty replies, including after a clarification. Each retry uses the normal budget and turn limits. The evaluator checks exact operation fields, IDs, dates and times in the proposal, then verifies final provider state and preservation of unrelated records.
 
-## Final results
+## Results
 
-Model `gemini-3.5-flash-lite`, prompt `d3373aaf`.
-The unclear date case passed five of six attempts. The revision case passed all five attempts.
-The sixth clarification attempt used the same prompt and a fresh database and conversation.
+Model `gemini-3.5-flash-lite`, final prompt `ecab0fc8`. The exact-scoring five-run batch passed both cases 5/5. Every run used a fresh database and conversation.
 
-| Case | Attempt | Outcome | Time (s) | Model calls | Tokens | Failure |
-| --- | ---: | --- | ---: | ---: | ---: | --- |
-| unclear-date | 1 | Pass | 42.0 | 7 | 14,471 | None |
-| unclear-date | 2 | Pass | 31.5 | 6 | 12,176 | None |
-| unclear-date | 3 | Pass | 31.8 | 6 | 12,146 | None |
-| unclear-date | 4 | Fail | 41.6 | 7 | 14,056 | no proposal (empty_reply) |
-| unclear-date | 5 | Pass | 34.1 | 6 | 12,135 | None |
-| revised-syllabus | 1 | Pass | 27.0 | 5 | 10,689 | None |
-| revised-syllabus | 2 | Pass | 26.6 | 5 | 10,697 | None |
-| revised-syllabus | 3 | Pass | 26.8 | 5 | 10,689 | None |
-| revised-syllabus | 4 | Pass | 26.7 | 5 | 10,700 | None |
-| revised-syllabus | 5 | Pass | 26.3 | 5 | 10,684 | None |
-| unclear-date | 6 | Pass | 44.8 | 7 | 14,555 | None |
+| Case | Passes | Checks |
+| --- | ---: | --- |
+| `unclear-date` | 5/5 | Asked before proposing, then proposed the labeled dates and times; exact proposal and provider state passed. |
+| `revised-syllabus` | 5/5 | Moved the existing midterm, added the lab quiz, removed the canceled review quiz, preserved the final and unrelated records; exact proposal and provider state passed. |
+
+Earlier attempts against prompt `d3373aaf` remain in the raw evidence. Before the two-retry change, clarification passed 3/5, with two empty replies. The first two-retry batch passed 4/5; its failure proposed the wrong midterm times. A later two-retry batch passed 5/5. The final exact-scoring prompt passed 5/5 for both cases. These failures were retained rather than replaced by the passing runs.

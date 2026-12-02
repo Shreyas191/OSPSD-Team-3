@@ -1,5 +1,5 @@
 {
-  "about": "S1 task evaluation (#103), Nov 28, 2026. Results only: no syllabus or message text.",
+  "about": "S1 task evaluation (#103). Results only: no syllabus or message text. Includes the original Nov 28 runs and post-merge regressions through Dec 1, 2026.",
   "runs": {
     "before (baseline wording)": {
       "prompt_version": "41961ab4",
@@ -297,6 +297,263 @@
           "seconds": 28.6,
           "model_calls": 5,
           "tokens": 8529,
+          "turns": 1,
+          "stop_reasons": [
+            "proposal_ready"
+          ],
+          "failures": [],
+          "model_version": "gemini-3.5-flash-lite"
+        }
+      ]
+    },
+    "after S2 merge (baseline wording, prompt d3373aaf)": {
+      "prompt_version": "d3373aaf",
+      "wording": "baseline",
+      "request": "Set up {course} from my syllabus.",
+      "runs": [
+        {
+          "case": "explicit",
+          "success": true,
+          "seconds": 21.9,
+          "model_calls": 4,
+          "tokens": 7952,
+          "turns": 1,
+          "stop_reasons": [
+            "proposal_ready"
+          ],
+          "failures": [],
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "case": "weeks",
+          "success": false,
+          "seconds": 26.8,
+          "model_calls": 5,
+          "tokens": 9929,
+          "turns": 1,
+          "stop_reasons": [
+            "proposal_ready"
+          ],
+          "failures": [
+            "quiz at the wrong time (02-09 09:00-09:30)"
+          ],
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "case": "table",
+          "success": true,
+          "seconds": 26.6,
+          "model_calls": 5,
+          "tokens": 9944,
+          "turns": 1,
+          "stop_reasons": [
+            "proposal_ready"
+          ],
+          "failures": [],
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "case": "single",
+          "success": false,
+          "seconds": 42.7,
+          "model_calls": 7,
+          "tokens": 13252,
+          "turns": 1,
+          "stop_reasons": [
+            "empty_reply"
+          ],
+          "failures": [
+            "no proposal (empty_reply)"
+          ],
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "case": "pacific",
+          "success": true,
+          "seconds": 26.5,
+          "model_calls": 5,
+          "tokens": 9957,
+          "turns": 1,
+          "stop_reasons": [
+            "proposal_ready"
+          ],
+          "failures": [],
+          "model_version": "gemini-3.5-flash-lite"
+        }
+      ]
+    },
+    "after exact scheduled-time prompt (baseline wording, prompt ecab0fc8)": {
+      "prompt_version": "ecab0fc8",
+      "wording": "baseline",
+      "request": "Set up {course} from my syllabus.",
+      "runs": [
+        {
+          "case": "explicit",
+          "success": true,
+          "seconds": 29.6,
+          "model_calls": 5,
+          "tokens": 10299,
+          "turns": 1,
+          "stop_reasons": [
+            "proposal_ready"
+          ],
+          "failures": [],
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "case": "weeks",
+          "success": false,
+          "seconds": 46.3,
+          "model_calls": 7,
+          "tokens": 13768,
+          "turns": 1,
+          "stop_reasons": [
+            "empty_reply"
+          ],
+          "failures": [
+            "no proposal (empty_reply)"
+          ],
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "case": "table",
+          "success": true,
+          "seconds": 29.1,
+          "model_calls": 5,
+          "tokens": 10208,
+          "turns": 1,
+          "stop_reasons": [
+            "proposal_ready"
+          ],
+          "failures": [],
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "case": "single",
+          "success": false,
+          "seconds": 44.5,
+          "model_calls": 7,
+          "tokens": 13560,
+          "turns": 1,
+          "stop_reasons": [
+            "empty_reply"
+          ],
+          "failures": [
+            "no proposal (empty_reply)"
+          ],
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "case": "pacific",
+          "success": true,
+          "seconds": 26.6,
+          "model_calls": 5,
+          "tokens": 10170,
+          "turns": 1,
+          "stop_reasons": [
+            "proposal_ready"
+          ],
+          "failures": [],
+          "model_version": "gemini-3.5-flash-lite"
+        }
+      ]
+    },
+    "after exact scheduled-time prompt (fresh wording, prompt ecab0fc8)": {
+      "prompt_version": "ecab0fc8",
+      "wording": "fresh",
+      "request": "Could you put everything graded in the {course} syllabus on my calendar and Trello board?",
+      "runs": [
+        {
+          "case": "explicit",
+          "success": true,
+          "seconds": 26.9,
+          "model_calls": 5,
+          "tokens": 10339,
+          "turns": 1,
+          "stop_reasons": [
+            "proposal_ready"
+          ],
+          "failures": [],
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "case": "weeks",
+          "success": true,
+          "seconds": 26.5,
+          "model_calls": 5,
+          "tokens": 10163,
+          "turns": 1,
+          "stop_reasons": [
+            "proposal_ready"
+          ],
+          "failures": [],
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "case": "table",
+          "success": true,
+          "seconds": 29.8,
+          "model_calls": 5,
+          "tokens": 10289,
+          "turns": 1,
+          "stop_reasons": [
+            "proposal_ready"
+          ],
+          "failures": [],
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "case": "single",
+          "success": true,
+          "seconds": 33.7,
+          "model_calls": 6,
+          "tokens": 12295,
+          "turns": 1,
+          "stop_reasons": [
+            "proposal_ready"
+          ],
+          "failures": [],
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "case": "pacific",
+          "success": true,
+          "seconds": 26.7,
+          "model_calls": 5,
+          "tokens": 10195,
+          "turns": 1,
+          "stop_reasons": [
+            "proposal_ready"
+          ],
+          "failures": [],
+          "model_version": "gemini-3.5-flash-lite"
+        }
+      ]
+    },
+    "merged S1 explicit smoke checks (prompt d3373aaf)": {
+      "prompt_version": "d3373aaf",
+      "wording": "baseline",
+      "request": "Set up {course} from my syllabus.",
+      "runs": [
+        {
+          "case": "explicit",
+          "success": true,
+          "seconds": 30.6,
+          "model_calls": 5,
+          "tokens": 11500,
+          "turns": 1,
+          "stop_reasons": [
+            "proposal_ready"
+          ],
+          "failures": [],
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "case": "explicit",
+          "success": true,
+          "seconds": 24.2,
+          "model_calls": 4,
+          "tokens": 7995,
           "turns": 1,
           "stop_reasons": [
             "proposal_ready"

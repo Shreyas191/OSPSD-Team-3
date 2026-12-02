@@ -1,0 +1,811 @@
+{
+  "about": "S2 merge follow-up evaluation (#105). All completed real-model attempts after merging origin/hw2; no syllabus or message text.",
+  "model_provider": "gemini",
+  "configured_model": "gemini-3.5-flash-lite",
+  "prompt_version": "ecab0fc8",
+  "batches": {
+    "merged_before_retry_fix": {
+      "scoring": "operation and target scoring with final provider state; one retry",
+      "runs_per_case_requested": 5,
+      "runs": [
+        {
+          "run": 1,
+          "case": "unclear-date",
+          "success": false,
+          "seconds": 41.1,
+          "turns": 2,
+          "failures": [
+            "no proposal (empty_reply)"
+          ],
+          "stop_reasons": [
+            "replied",
+            "empty_reply"
+          ],
+          "model_calls": 7,
+          "tokens": 14080,
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "run": 2,
+          "case": "unclear-date",
+          "success": true,
+          "seconds": 33.4,
+          "turns": 2,
+          "failures": [],
+          "stop_reasons": [
+            "replied",
+            "proposal_ready"
+          ],
+          "model_calls": 6,
+          "tokens": 12138,
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "run": 3,
+          "case": "unclear-date",
+          "success": false,
+          "seconds": 41.3,
+          "turns": 2,
+          "failures": [
+            "no proposal (empty_reply)"
+          ],
+          "stop_reasons": [
+            "replied",
+            "empty_reply"
+          ],
+          "model_calls": 7,
+          "tokens": 14116,
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "run": 4,
+          "case": "unclear-date",
+          "success": true,
+          "seconds": 31.5,
+          "turns": 2,
+          "failures": [],
+          "stop_reasons": [
+            "replied",
+            "proposal_ready"
+          ],
+          "model_calls": 6,
+          "tokens": 12129,
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "run": 5,
+          "case": "unclear-date",
+          "success": true,
+          "seconds": 33.5,
+          "turns": 2,
+          "failures": [],
+          "stop_reasons": [
+            "replied",
+            "proposal_ready"
+          ],
+          "model_calls": 6,
+          "tokens": 12183,
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "run": 1,
+          "case": "revised-syllabus",
+          "success": true,
+          "seconds": 26.9,
+          "turns": 1,
+          "failures": [],
+          "stop_reasons": [
+            "proposal_ready"
+          ],
+          "model_calls": 5,
+          "tokens": 10687,
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "run": 2,
+          "case": "revised-syllabus",
+          "success": true,
+          "seconds": 26.3,
+          "turns": 1,
+          "failures": [],
+          "stop_reasons": [
+            "proposal_ready"
+          ],
+          "model_calls": 5,
+          "tokens": 10691,
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "run": 3,
+          "case": "revised-syllabus",
+          "success": true,
+          "seconds": 26.2,
+          "turns": 1,
+          "failures": [],
+          "stop_reasons": [
+            "proposal_ready"
+          ],
+          "model_calls": 5,
+          "tokens": 10687,
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "run": 4,
+          "case": "revised-syllabus",
+          "success": true,
+          "seconds": 26.9,
+          "turns": 1,
+          "failures": [],
+          "stop_reasons": [
+            "proposal_ready"
+          ],
+          "model_calls": 5,
+          "tokens": 10688,
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "run": 5,
+          "case": "revised-syllabus",
+          "success": true,
+          "seconds": 26.3,
+          "turns": 1,
+          "failures": [],
+          "stop_reasons": [
+            "proposal_ready"
+          ],
+          "model_calls": 5,
+          "tokens": 10678,
+          "model_version": "gemini-3.5-flash-lite"
+        }
+      ],
+      "prompt_version": "d3373aaf"
+    },
+    "merged_two_retry_initial_batch": {
+      "scoring": "operation and target scoring with final provider state; two retries",
+      "runs_per_case_requested": 5,
+      "runs": [
+        {
+          "run": 1,
+          "case": "unclear-date",
+          "success": true,
+          "seconds": 31.6,
+          "turns": 2,
+          "failures": [],
+          "stop_reasons": [
+            "replied",
+            "proposal_ready"
+          ],
+          "model_calls": 6,
+          "tokens": 12136,
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "run": 2,
+          "case": "unclear-date",
+          "success": true,
+          "seconds": 42.6,
+          "turns": 2,
+          "failures": [],
+          "stop_reasons": [
+            "replied",
+            "proposal_ready"
+          ],
+          "model_calls": 7,
+          "tokens": 14465,
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "run": 3,
+          "case": "unclear-date",
+          "success": false,
+          "seconds": 31.3,
+          "turns": 2,
+          "failures": [
+            "wrong start for midterm",
+            "wrong end for midterm"
+          ],
+          "stop_reasons": [
+            "replied",
+            "proposal_ready"
+          ],
+          "model_calls": 6,
+          "tokens": 12124,
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "run": 4,
+          "case": "unclear-date",
+          "success": true,
+          "seconds": 33.6,
+          "turns": 2,
+          "failures": [],
+          "stop_reasons": [
+            "replied",
+            "proposal_ready"
+          ],
+          "model_calls": 6,
+          "tokens": 12136,
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "run": 5,
+          "case": "unclear-date",
+          "success": true,
+          "seconds": 39.1,
+          "turns": 2,
+          "failures": [],
+          "stop_reasons": [
+            "replied",
+            "proposal_ready"
+          ],
+          "model_calls": 7,
+          "tokens": 14434,
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "run": 1,
+          "case": "revised-syllabus",
+          "success": true,
+          "seconds": 26.6,
+          "turns": 1,
+          "failures": [],
+          "stop_reasons": [
+            "proposal_ready"
+          ],
+          "model_calls": 5,
+          "tokens": 10707,
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "run": 2,
+          "case": "revised-syllabus",
+          "success": true,
+          "seconds": 26.3,
+          "turns": 1,
+          "failures": [],
+          "stop_reasons": [
+            "proposal_ready"
+          ],
+          "model_calls": 5,
+          "tokens": 10693,
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "run": 3,
+          "case": "revised-syllabus",
+          "success": true,
+          "seconds": 26.5,
+          "turns": 1,
+          "failures": [],
+          "stop_reasons": [
+            "proposal_ready"
+          ],
+          "model_calls": 5,
+          "tokens": 10696,
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "run": 4,
+          "case": "revised-syllabus",
+          "success": true,
+          "seconds": 26.4,
+          "turns": 1,
+          "failures": [],
+          "stop_reasons": [
+            "proposal_ready"
+          ],
+          "model_calls": 5,
+          "tokens": 10695,
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "run": 5,
+          "case": "revised-syllabus",
+          "success": true,
+          "seconds": 26.7,
+          "turns": 1,
+          "failures": [],
+          "stop_reasons": [
+            "proposal_ready"
+          ],
+          "model_calls": 5,
+          "tokens": 10698,
+          "model_version": "gemini-3.5-flash-lite"
+        }
+      ],
+      "prompt_version": "d3373aaf"
+    },
+    "merged_two_retry_followup_batch": {
+      "scoring": "operation and target scoring with final provider state; two retries",
+      "runs_per_case_requested": 5,
+      "runs": [
+        {
+          "run": 1,
+          "case": "unclear-date",
+          "success": true,
+          "seconds": 39.6,
+          "turns": 2,
+          "failures": [],
+          "stop_reasons": [
+            "replied",
+            "proposal_ready"
+          ],
+          "model_calls": 7,
+          "tokens": 14658,
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "run": 2,
+          "case": "unclear-date",
+          "success": true,
+          "seconds": 32.4,
+          "turns": 2,
+          "failures": [],
+          "stop_reasons": [
+            "replied",
+            "proposal_ready"
+          ],
+          "model_calls": 6,
+          "tokens": 12155,
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "run": 3,
+          "case": "unclear-date",
+          "success": true,
+          "seconds": 31.1,
+          "turns": 2,
+          "failures": [],
+          "stop_reasons": [
+            "replied",
+            "proposal_ready"
+          ],
+          "model_calls": 6,
+          "tokens": 12142,
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "run": 4,
+          "case": "unclear-date",
+          "success": true,
+          "seconds": 39.4,
+          "turns": 2,
+          "failures": [],
+          "stop_reasons": [
+            "replied",
+            "proposal_ready"
+          ],
+          "model_calls": 7,
+          "tokens": 14490,
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "run": 5,
+          "case": "unclear-date",
+          "success": true,
+          "seconds": 31.1,
+          "turns": 2,
+          "failures": [],
+          "stop_reasons": [
+            "replied",
+            "proposal_ready"
+          ],
+          "model_calls": 6,
+          "tokens": 12129,
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "run": 1,
+          "case": "revised-syllabus",
+          "success": true,
+          "seconds": 26.2,
+          "turns": 1,
+          "failures": [],
+          "stop_reasons": [
+            "proposal_ready"
+          ],
+          "model_calls": 5,
+          "tokens": 10706,
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "run": 2,
+          "case": "revised-syllabus",
+          "success": true,
+          "seconds": 26.8,
+          "turns": 1,
+          "failures": [],
+          "stop_reasons": [
+            "proposal_ready"
+          ],
+          "model_calls": 5,
+          "tokens": 10692,
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "run": 3,
+          "case": "revised-syllabus",
+          "success": true,
+          "seconds": 26.7,
+          "turns": 1,
+          "failures": [],
+          "stop_reasons": [
+            "proposal_ready"
+          ],
+          "model_calls": 5,
+          "tokens": 10685,
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "run": 4,
+          "case": "revised-syllabus",
+          "success": true,
+          "seconds": 26.3,
+          "turns": 1,
+          "failures": [],
+          "stop_reasons": [
+            "proposal_ready"
+          ],
+          "model_calls": 5,
+          "tokens": 10683,
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "run": 5,
+          "case": "revised-syllabus",
+          "success": true,
+          "seconds": 26.5,
+          "turns": 1,
+          "failures": [],
+          "stop_reasons": [
+            "proposal_ready"
+          ],
+          "model_calls": 5,
+          "tokens": 10693,
+          "model_version": "gemini-3.5-flash-lite"
+        }
+      ],
+      "prompt_version": "d3373aaf"
+    },
+    "exact_scoring_smoke": {
+      "scoring": "exact proposal payload and final provider state; one attempt per case",
+      "runs_per_case_requested": 1,
+      "runs": [
+        {
+          "run": 1,
+          "case": "unclear-date",
+          "success": true,
+          "seconds": 32.2,
+          "turns": 2,
+          "failures": [],
+          "stop_reasons": [
+            "replied",
+            "proposal_ready"
+          ],
+          "model_calls": 6,
+          "tokens": 12153,
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "run": 1,
+          "case": "revised-syllabus",
+          "success": true,
+          "seconds": 26.7,
+          "turns": 1,
+          "failures": [],
+          "stop_reasons": [
+            "proposal_ready"
+          ],
+          "model_calls": 5,
+          "tokens": 10684,
+          "model_version": "gemini-3.5-flash-lite"
+        }
+      ],
+      "prompt_version": "d3373aaf"
+    },
+    "exact_scoring_final_batch": {
+      "scoring": "exact proposal payload and final provider state; five attempts per case",
+      "runs_per_case_requested": 5,
+      "runs": [
+        {
+          "run": 1,
+          "case": "unclear-date",
+          "success": true,
+          "seconds": 40.0,
+          "turns": 2,
+          "failures": [],
+          "stop_reasons": [
+            "replied",
+            "proposal_ready"
+          ],
+          "model_calls": 7,
+          "tokens": 14488,
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "run": 2,
+          "case": "unclear-date",
+          "success": true,
+          "seconds": 31.6,
+          "turns": 2,
+          "failures": [],
+          "stop_reasons": [
+            "replied",
+            "proposal_ready"
+          ],
+          "model_calls": 6,
+          "tokens": 12144,
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "run": 3,
+          "case": "unclear-date",
+          "success": true,
+          "seconds": 39.5,
+          "turns": 2,
+          "failures": [],
+          "stop_reasons": [
+            "replied",
+            "proposal_ready"
+          ],
+          "model_calls": 7,
+          "tokens": 14494,
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "run": 4,
+          "case": "unclear-date",
+          "success": true,
+          "seconds": 31.3,
+          "turns": 2,
+          "failures": [],
+          "stop_reasons": [
+            "replied",
+            "proposal_ready"
+          ],
+          "model_calls": 6,
+          "tokens": 12150,
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "run": 5,
+          "case": "unclear-date",
+          "success": true,
+          "seconds": 31.9,
+          "turns": 2,
+          "failures": [],
+          "stop_reasons": [
+            "replied",
+            "proposal_ready"
+          ],
+          "model_calls": 6,
+          "tokens": 12128,
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "run": 1,
+          "case": "revised-syllabus",
+          "success": true,
+          "seconds": 26.3,
+          "turns": 1,
+          "failures": [],
+          "stop_reasons": [
+            "proposal_ready"
+          ],
+          "model_calls": 5,
+          "tokens": 10692,
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "run": 2,
+          "case": "revised-syllabus",
+          "success": true,
+          "seconds": 26.6,
+          "turns": 1,
+          "failures": [],
+          "stop_reasons": [
+            "proposal_ready"
+          ],
+          "model_calls": 5,
+          "tokens": 10694,
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "run": 3,
+          "case": "revised-syllabus",
+          "success": true,
+          "seconds": 26.6,
+          "turns": 1,
+          "failures": [],
+          "stop_reasons": [
+            "proposal_ready"
+          ],
+          "model_calls": 5,
+          "tokens": 10690,
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "run": 4,
+          "case": "revised-syllabus",
+          "success": true,
+          "seconds": 28.6,
+          "turns": 1,
+          "failures": [],
+          "stop_reasons": [
+            "proposal_ready"
+          ],
+          "model_calls": 5,
+          "tokens": 10693,
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "run": 5,
+          "case": "revised-syllabus",
+          "success": true,
+          "seconds": 26.9,
+          "turns": 1,
+          "failures": [],
+          "stop_reasons": [
+            "proposal_ready"
+          ],
+          "model_calls": 5,
+          "tokens": 10701,
+          "model_version": "gemini-3.5-flash-lite"
+        }
+      ],
+      "prompt_version": "d3373aaf"
+    },
+    "final_prompt_exact_scoring_batch": {
+      "scoring": "exact proposal payload and final provider state; five attempts per case",
+      "prompt_version": "ecab0fc8",
+      "runs_per_case_requested": 5,
+      "runs": [
+        {
+          "run": 1,
+          "case": "unclear-date",
+          "success": true,
+          "seconds": 33.3,
+          "turns": 2,
+          "failures": [],
+          "stop_reasons": [
+            "replied",
+            "proposal_ready"
+          ],
+          "model_calls": 6,
+          "tokens": 12594,
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "run": 2,
+          "case": "unclear-date",
+          "success": true,
+          "seconds": 33.2,
+          "turns": 2,
+          "failures": [],
+          "stop_reasons": [
+            "replied",
+            "proposal_ready"
+          ],
+          "model_calls": 6,
+          "tokens": 12385,
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "run": 3,
+          "case": "unclear-date",
+          "success": true,
+          "seconds": 37.2,
+          "turns": 2,
+          "failures": [],
+          "stop_reasons": [
+            "replied",
+            "proposal_ready"
+          ],
+          "model_calls": 7,
+          "tokens": 15726,
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "run": 4,
+          "case": "unclear-date",
+          "success": true,
+          "seconds": 39.0,
+          "turns": 2,
+          "failures": [],
+          "stop_reasons": [
+            "replied",
+            "proposal_ready"
+          ],
+          "model_calls": 7,
+          "tokens": 14808,
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "run": 5,
+          "case": "unclear-date",
+          "success": true,
+          "seconds": 31.5,
+          "turns": 2,
+          "failures": [],
+          "stop_reasons": [
+            "replied",
+            "proposal_ready"
+          ],
+          "model_calls": 6,
+          "tokens": 12584,
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "run": 1,
+          "case": "revised-syllabus",
+          "success": true,
+          "seconds": 26.6,
+          "turns": 1,
+          "failures": [],
+          "stop_reasons": [
+            "proposal_ready"
+          ],
+          "model_calls": 5,
+          "tokens": 10912,
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "run": 2,
+          "case": "revised-syllabus",
+          "success": true,
+          "seconds": 26.3,
+          "turns": 1,
+          "failures": [],
+          "stop_reasons": [
+            "proposal_ready"
+          ],
+          "model_calls": 5,
+          "tokens": 10904,
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "run": 3,
+          "case": "revised-syllabus",
+          "success": true,
+          "seconds": 26.1,
+          "turns": 1,
+          "failures": [],
+          "stop_reasons": [
+            "proposal_ready"
+          ],
+          "model_calls": 5,
+          "tokens": 10912,
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "run": 4,
+          "case": "revised-syllabus",
+          "success": true,
+          "seconds": 26.5,
+          "turns": 1,
+          "failures": [],
+          "stop_reasons": [
+            "proposal_ready"
+          ],
+          "model_calls": 5,
+          "tokens": 10903,
+          "model_version": "gemini-3.5-flash-lite"
+        },
+        {
+          "run": 5,
+          "case": "revised-syllabus",
+          "success": true,
+          "seconds": 26.2,
+          "turns": 1,
+          "failures": [],
+          "stop_reasons": [
+            "proposal_ready"
+          ],
+          "model_calls": 5,
+          "tokens": 10916,
+          "model_version": "gemini-3.5-flash-lite"
+        }
+      ]
+    }
+  }
+}
