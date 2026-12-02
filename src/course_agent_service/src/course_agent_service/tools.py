@@ -26,6 +26,7 @@ from the request's identity, so a model can't act as someone else (threat T2).
 """
 
 import json
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import TYPE_CHECKING, Annotated, Any, Literal, Self
@@ -42,7 +43,7 @@ from pydantic import (
 )
 
 from course_agent_service.api_client import ApiClient, ApiError
-from course_agent_service.model import ToolCall, ToolSpec
+from course_agent_service.model import Message, ToolCall, ToolSpec
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -248,16 +249,23 @@ TOOL_SPECS: tuple[ToolSpec, ...] = (
     ToolSpec(
         "propose_changes",
         "Propose a change set for one course for the student to review. Nothing changes until "
-        "they approve it. A deadline is usually an event plus a card. update and delete may "
-        "only use IDs from get_course_plan.",
+        "they approve it. A deadline is usually an event plus a card. Each change has only "
+        "the fields its op takes: create_event: title, start, end. update_event: event_id, "
+        "title, start, end. delete_event: event_id. create_issue: title only. update_issue: "
+        "issue_id, title. delete_issue: issue_id. write_document: name, content. An event's "
+        "end must be after its start. Something that happens over a time (an exam, a quiz, a "
+        "class) keeps its own start and end. Only something due at a single time (an "
+        "assignment, a report) becomes an event that ends at the due time and starts 30 "
+        "minutes earlier. update and delete may only use IDs from get_course_plan.",
         {
             "type": "object",
             "properties": {
                 "course": _COURSE,
                 "time_zone": {
                     "type": "string",
-                    "description": "The course's IANA time zone, such as America/New_York; "
-                    "required when there are events",
+                    "description": "The course's IANA time zone, required when there are "
+                    "events. Use the zone the syllabus states (Eastern: America/New_York, "
+                    "Pacific: America/Los_Angeles); ask only if it states none",
                 },
                 "changes": {
                     "type": "array",
@@ -278,13 +286,34 @@ TOOL_SPECS: tuple[ToolSpec, ...] = (
                                     "write_document",
                                 ],
                             },
-                            "title": {"type": "string"},
-                            "start": _TIME,
-                            "end": _TIME,
-                            "event_id": {"type": "string"},
-                            "issue_id": {"type": "string"},
-                            "name": {"type": "string", "description": "A file name ending in .md"},
-                            "content": {"type": "string", "description": "Markdown"},
+                            "title": {
+                                "type": "string",
+                                "description": "Events and cards (create and update only)",
+                            },
+                            "start": {
+                                **_TIME,
+                                "description": f"Events only. {_TIME['description']}",
+                            },
+                            "end": {
+                                **_TIME,
+                                "description": f"Events only; after start. {_TIME['description']}",
+                            },
+                            "event_id": {
+                                "type": "string",
+                                "description": "update_event and delete_event only",
+                            },
+                            "issue_id": {
+                                "type": "string",
+                                "description": "update_issue and delete_issue only",
+                            },
+                            "name": {
+                                "type": "string",
+                                "description": "write_document only: a file name ending in .md",
+                            },
+                            "content": {
+                                "type": "string",
+                                "description": "write_document only: Markdown",
+                            },
                         },
                         "required": ["op"],
                     },
@@ -326,6 +355,47 @@ def _describe(error: ValidationError) -> str:
         for item in error.errors()[:5]
     )
     return "; ".join(problems)
+
+
+@dataclass(frozen=True)
+class CutDocument:
+    """A document whose text was longer than the API service returns, so its end wasn't read."""
+
+    course: str
+    name: str
+    characters: int
+    characters_read: int
+
+
+def cut_documents(messages: Iterable[Message]) -> list[CutDocument]:
+    """Return the documents these messages read only in part, as each was last read.
+
+    It reads the header that ``_read_document`` writes above the document's own text, so
+    nothing in a document, and nothing the model says, decides it.
+    """
+    last: dict[tuple[str, str], CutDocument | None] = {}
+    for message in messages:
+        if message.role != "tool" or message.name != "read_document":
+            continue
+        first_line, _, content = message.text.partition("\n")
+        try:
+            header = json.loads(first_line)
+        except ValueError:
+            continue
+        if not isinstance(header, dict) or "truncated" not in header:
+            continue  # the read was refused
+        key = (str(header["course"]).lower(), str(header["name"]).lower())
+        last[key] = (
+            CutDocument(
+                str(header["course"]),
+                str(header["name"]),
+                int(header["characters"]),
+                len(content) - len(f"{DOCUMENT_START}\n\n{DOCUMENT_END}"),
+            )
+            if header["truncated"]
+            else None
+        )
+    return [d for d in last.values() if d is not None]
 
 
 class Toolbox:

@@ -66,9 +66,22 @@ Settings come only from the environment. The image contains none of them.
 | `MODEL_CALLS_PER_PROJECT_PER_DAY` | No (default 500, Gemini's daily allowance) | No | Model calls the whole project may make per day (Pacific time); past it, every user's turns answer `429 daily_limit_reached` instead of failing at Gemini partway through. The count is the `project-day` row of `usage_counters` |
 | `EXECUTION` | No (on unless `disabled`) | No | The operator's switch: `disabled` makes `POST /proposals/{id}/execute` answer `503 execution_disabled`, while reads, proposals and approvals keep working. Changing it creates a revision that gets **no traffic** until it is moved there: follow [Pausing executions](#pausing-executions) |
 | `TOKEN_ENCRYPTION_KEY` | For connections (without it, `/connections` and product routes for signed-in users answer 503) | Yes | Fernet key that encrypts stored provider tokens; see `infra/connections.tf` and `connections.py` |
-| `DROPBOX_CONNECT_REDIRECT_URI` | To offer Dropbox connections | No | Where Dropbox sends the browser back; uses `DROPBOX_APP_KEY`/`_SECRET` (an App folder app) |
+| `DROPBOX_CONNECT_APP_KEY`, `DROPBOX_CONNECT_REDIRECT_URI` | To offer Dropbox connections | No (the key is public, and PKCE needs no secret) | The key of the **App folder** app people connect to, and where Dropbox sends the browser back. Not the app behind `DROPBOX_APP_KEY`: see [The Dropbox app people connect to](#the-dropbox-app-people-connect-to) |
 | `CALENDAR_CONNECT_REDIRECT_URI` | To offer Google Calendar connections | No | Where Google sends the browser back after the `calendar.events` consent; uses the OAuth client above |
 | `TRELLO_CONNECT_API_KEY`, `TRELLO_CONNECT_RETURN_URL` | To offer Trello connections | No (the key is public) | The Power-Up's API key, and where Trello returns the browser with the token in the fragment |
+
+### The Dropbox app people connect to
+
+People's own Dropboxes are connected through a separate app, not the one behind `DROPBOX_APP_KEY`. That one has Full Dropbox access, so a token from it would reach everything in a person's Dropbox; design threat T11 promises they give us only an app folder. The service's own refresh token also belongs to it, so its key can't be swapped.
+
+To create it in the [Dropbox App Console](https://www.dropbox.com/developers/apps):
+
+1. **Scoped access**, then **App folder**.
+2. Permissions: `account_info.read`, `files.metadata.read`, `files.metadata.write`, `files.content.read`, `files.content.write`. Set them before anyone connects: a token keeps the scopes it was granted.
+3. Settings: add each environment's `https://<course-web address>/connections/dropbox/callback` as a redirect URI, and click **Enable additional users**; until then only the app's owner can connect. Dropbox [limits an app in development](https://docs.dropboxapi.com/dropbox-api/docs/developer-resources/developer-guide) to 500 users, and from the 50th gives two weeks to apply for production.
+4. Put its app key in `dropbox_app_key` of that environment's `connections` entry in `terraform.tfvars`. Its app secret isn't used.
+
+`test` and `demo` may share one app. A person who connects the same Dropbox to both then has the same folder in both, so test with another account.
 
 ### Pausing executions
 
@@ -95,6 +108,10 @@ gcloud run services update-traffic "$SERVICE" --region="$REGION" --to-tags=pause
 Then check it took effect: `POST /proposals/{id}/execute` with a signed-in session answers `503 execution_disabled`, and `GET /proposals/{id}` still works. `gcloud run services describe "$SERVICE" --region="$REGION" --format=json` shows `paused` with 100%.
 
 The next pipeline release builds on the service's current settings, so it keeps executions off. **To turn them back on,** move traffic back to the release that was serving (`--to-tags=rel-<sha>=100`; its revision still has executions on), then remove the setting from the template so later releases have it on too: `gcloud run services update "$SERVICE" --region="$REGION" --remove-env-vars=EXECUTION` (the revision it makes gets no traffic; leave it so), or take the environment out of `execution_disabled` and apply.
+
+**Then remove the `paused` tag:** `gcloud run services update-traffic "$SERVICE" --region="$REGION" --remove-tags=paused`. With no traffic, the paused revision is still reachable at its own URL (`https://paused---<service URL>`) for as long as it has a tag. Removing the tag makes that URL answer 404; nothing that serves traffic changes. Use the tag of the release that is serving **when you resume**: a release that deployed during the pause has a newer tag than the one you paused.
+
+**Drill record (#102), Nov 28, 2026, on `test`.** A `paused` revision built from the serving image, with `EXECUTION=disabled` and, for the check only, `DEV_SIGN_IN=enabled`, served 100%. An approved one-card proposal answered `503 execution_disabled` and stayed `approved` with no outcomes, and reading it still worked. Traffic went back to the release, and both settings were removed from the template. The `paused` tag was then removed, and its URL answered 404.
 
 ### The startup check
 
