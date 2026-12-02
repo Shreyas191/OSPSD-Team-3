@@ -26,6 +26,7 @@ from the request's identity, so a model can't act as someone else (threat T2).
 """
 
 import json
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import TYPE_CHECKING, Annotated, Any, Literal, Self
@@ -42,7 +43,7 @@ from pydantic import (
 )
 
 from course_agent_service.api_client import ApiClient, ApiError
-from course_agent_service.model import ToolCall, ToolSpec
+from course_agent_service.model import Message, ToolCall, ToolSpec
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -355,6 +356,47 @@ def _describe(error: ValidationError) -> str:
         for item in error.errors()[:5]
     )
     return "; ".join(problems)
+
+
+@dataclass(frozen=True)
+class CutDocument:
+    """A document whose text was longer than the API service returns, so its end wasn't read."""
+
+    course: str
+    name: str
+    characters: int
+    characters_read: int
+
+
+def cut_documents(messages: Iterable[Message]) -> list[CutDocument]:
+    """Return the documents these messages read only in part, as each was last read.
+
+    It reads the header that ``_read_document`` writes above the document's own text, so
+    nothing in a document, and nothing the model says, decides it.
+    """
+    last: dict[tuple[str, str], CutDocument | None] = {}
+    for message in messages:
+        if message.role != "tool" or message.name != "read_document":
+            continue
+        first_line, _, content = message.text.partition("\n")
+        try:
+            header = json.loads(first_line)
+        except ValueError:
+            continue
+        if not isinstance(header, dict) or "truncated" not in header:
+            continue  # the read was refused
+        key = (str(header["course"]).lower(), str(header["name"]).lower())
+        last[key] = (
+            CutDocument(
+                str(header["course"]),
+                str(header["name"]),
+                int(header["characters"]),
+                len(content) - len(f"{DOCUMENT_START}\n\n{DOCUMENT_END}"),
+            )
+            if header["truncated"]
+            else None
+        )
+    return [d for d in last.values() if d is not None]
 
 
 class Toolbox:

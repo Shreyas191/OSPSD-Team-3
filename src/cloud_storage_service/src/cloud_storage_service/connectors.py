@@ -4,8 +4,9 @@ Each :class:`Connector` knows one provider's authorization flow, turns a finishe
 :class:`Grant` (the secret to store encrypted, and the account to show), builds that
 person's client from the secret on each request, and revokes the secret on disconnect:
 
-- ``dropbox``: OAuth code with PKCE for an offline (refresh) token, through our App folder
-  app; each request gets ``DropboxDocumentStorage(DropboxClient(dbx=...))``, built in
+- ``dropbox``: OAuth code with PKCE for an offline (refresh) token, through our App
+  folder app, which is not the one our own storage uses; each request gets
+  ``DropboxDocumentStorage(DropboxClient(dbx=...))``, built in
   ``dropbox_client_impl.connect``.
 - ``google_calendar``: OAuth code with PKCE for ``calendar.events``, a consent separate from
   sign-in; each request gets Team 5's ``create_calendar_service(token_file=...)`` on a token
