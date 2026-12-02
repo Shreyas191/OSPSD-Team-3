@@ -42,6 +42,7 @@ nav:
   - 'Composed Workflow (HW3)': 'composed-workflow.md'
   - 'Database Backup (HW3)': 'database-backup.md'
   - 'Launch Readiness (HW3)': 'readiness.md'
+  - 'Load Test (HW3)': 'load-test.md'
   - 'Failure Analysis (HW3)': 'failure-analysis.md'
   - 'Assumption Tests (HW3)': 'assumption-tests.md'
   - 'Rollout and Recovery (HW3)': 'rollout.md'
