@@ -65,6 +65,26 @@ uv run --with 'pypdf>=6.0' python scripts/assumption_a1.py \
 5. **Code checks the term.** If the documents' term is earlier than today's, or no term is found, the agent tells the student before proposing anything. This covers observation 3.
 6. **For vague syllabi, propose what is named and ask about the rest.** This goes into the system prompt and into an S2 evaluation case (#105), based on the AI-course result.
 
+
 ## A2: students want to review before anything is added (#86)
 
-Not run yet; see #86.
+* **What we believe (The Assumption):** Students do not want an agent silently writing syllabus deadlines and tasks into their Dropbox, Trello, and Google Calendar. They want to review proposed changes and retain item-level control before anything is applied.
+* **Why our plan depends on it:** Our core S1 workflow, UI, and API are built around an explicit propose > review > hash-bound approve flow with per-item checkboxes rather than zero-click automation. If students preferred automatic execution, the review screen would add unnecessary friction and slow down the primary user journey.
+* **What evidence would change our mind:** If a majority of tested students rated automatic execution as *neutral* or *not opposed* and wanted no edits to the generated list, we would reconsider making item-by-item review the default friction point (while still preserving the required confirmation boundary).
+* **The Test:** We generated a real proposal from each student's own course syllabus and asked two questions:
+1. *"Are there any changes you would want to make to this list?"*
+2. *"Would you be opposed (very not opposed - neutral - strongly opposed) if the app went ahead and made these changes to your Dropbox, Trello, and Google Calendar without asking for review first?"*
+
+#### What we observed (December 1, 2026)
+
+* **Student A:** Found the extracted items useful (*"everything on there seems pretty useful"*), but was **opposed** to automatic writes: *"probably on the opposed side; i'd rather have control on what i have on my schedule just so it isnt crowded with things that arent important."*
+* **Student B:** Strongly favored review (*"i think review is 100% needed"*). They would keep most of the list, but having never used Trello before, questioned why the same deadline was being added to both Trello and Google Calendar. They also raised concern about the AI misreading syllabus formatting or getting details wrong.
+* **Student C:** Diagreed with how the AI added every class session to their calendar because of the weekly check-ins, and wanted to change it. Valued being able to go back and change it.
+
+* **What we observed / underlying needs:** Students valued the extraction itself, but none trusted blind execution. Student A's underlying need is **schedule curation** (filtering out low-priority clutter), while Student B's underlying needs are **avoiding cross-tool duplication** and **verifying AI accuracy** against the original syllabus.
+
+#### Decision: What we will keep, change, and investigate next
+
+* **Keep:** Mandatory review with per-item deselection (rather than auto-applying or all-or-nothing approval).
+* **Investigate next:** Track how often users uncheck Trello cards versus Google Calendar events for the same deadline during launch week. If most users consistently drop one vertical's duplicates, we will add a per-vertical toggle or default preference in Milestone 3.
+
