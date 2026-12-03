@@ -287,6 +287,6 @@ Zesan, on `demo`, release `c7f89c7`, with his own Google, Dropbox and Trello acc
 
 - **One Gemini `503` lost a whole turn** (four model calls of reading), and the student had to send the request again. #169: retry it once inside the turn.
 - **The reply described the move backwards** ("from the 17th to the 21st"), although the proposal and the change were right. #170: state each change from the proposal, not the model's wording.
-- **Trello's sign-up was slow** because of the browser's cookie settings. The getting-started page now says to set Trello up before starting.
+- **Trello's sign-up was slow** because of the browser's cookie settings. A change to the getting-started page tells people to set Trello up before starting (branch `shreyas-trello-before-you-start`).
 
 The other three people's runs are still to do.
