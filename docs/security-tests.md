@@ -30,4 +30,4 @@ HW3 Milestone 2, Level 4.1 (#108). Each threat in DESIGN.md's threat table has a
 ## What the suite found
 
 - **T3 held only for edits that also changed the stored hash.** Execute compared the approval with the proposal's stored `changes_hash` column, so content changed after approval by a bug or a direct database write, without the column, would have run. Execute now recomputes the hash from the content it is about to run and requires all three to match. Settling an uncertain change uses the same check (`execution.py`, `_require_approved_content`).
-- **T11's "course keys are compared case-folded" isn't implemented yet.** It's not a security hole: every path is built inside the course folder, and records are filtered by user. But `CS-GY 6083` and `cs-gy 6083` are treated as two courses in the course list and the plan. Tracked separately.
+- **T11's "course keys are compared case-folded"** was missing when this suite ran, and is now fixed (#141): the course list and the plan compare lower-cased names, so `CS-GY 6083` and `cs-gy 6083` are one course. It was never a security hole: every path is built inside the course folder, and records are filtered by user.

@@ -147,8 +147,8 @@ The [failure analysis](https://github.com/Shreyas191/OSPSD-Team-3/pull/119) (#11
 
 - **Before approval nothing can be harmed.** Gemini, API, Neon and Dropbox failures all stop the turn with a fixed message and change nothing in a student's accounts.
 - **During execution, P3 mostly holds.** Completed changes are never repeated, and a write whose reply was lost is marked `uncertain` and never retried.
-- **Two gaps break P3 and should be fixed before launch week (#90).** First, a proposal whose request ends mid-execution (redeploy, crash, timeout) stays `executing` forever with an unrecorded write. Second, an `uncertain` change can never be resolved, so its proposal never reaches `done`.
-- **Detection.** An agent dashboard (task success, errors, full-turn latency against the 45 s objective, active turns, model calls and tokens per turn) and an alert on turns that fail because the model or API is unavailable. A failed turn still answers `200`, so the existing 5xx alert can't see it. Both are defined in `infra/agent_monitoring.tf` and are applied once the agent loop is deployed; the alert's drill is in the runbook.
+- **The two gaps that broke P3 are fixed (#116).** A proposal whose request ended mid-execution (redeploy, crash, timeout) stayed `executing` forever with an unrecorded write; now each change is saved as `started` before its write, and a run silent for 10 minutes is taken over. An `uncertain` change couldn't be resolved; now the student settles it on the review page. The rerun on `hw2` shows both ([failure analysis](failure-analysis.md)).
+- **Detection.** An agent dashboard (task success, errors, full-turn latency against the 45 s objective, active turns, model calls and tokens per turn) and an alert on turns that fail because the model or API is unavailable. A failed turn still answers `200`, so the existing 5xx alert can't see it. Both are defined in `infra/agent_monitoring.tf` and applied (checked Nov 30); the alert's drill is in the runbook and hasn't run yet.
 
 ## Measurements so far
 

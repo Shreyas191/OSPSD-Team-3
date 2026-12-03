@@ -21,9 +21,24 @@ The project emphasizes a strict separation of concerns, dependency injection, an
 | sk12898 | Shreyas Kaldate|
 | vhw2009 | Victor Wang    |
 
+## Course Autopilot (HW3 Milestone 2)
+
+**Course Autopilot** turns a student's syllabus into a plan they approve: an event in their Google Calendar for each deadline, a card on their Trello list for each assignment, and a course plan document in their Dropbox. An assistant reads the course's documents and proposes every change; nothing is added until the student reviews and approves it.
+
+- **Try it:** <https://course-web-demo-423718180353.us-central1.run.app>. Start with the [getting-started page](https://course-web-demo-423718180353.us-central1.run.app/getting-started). Sign-in works only for Google accounts on our testers list, while the Google app is in Testing.
+- **Report a problem:** the link in every page's footer opens a GitHub issue.
+- **How it's built:** an interface (`course_web`), an agent service (`course_agent_service`) and the API service (`cloud_storage_service`, below), with Neon Postgres; Gemini as the model; each student's own Dropbox, Trello (Team 4's package) and Google Calendar (Team 5's package). [`DESIGN.md`](DESIGN.md), Milestone 2 chapter, traces it end to end.
+- **Evidence:**
+  - the [S1](docs/s1-evaluation.md) and [S3](docs/s3-evaluation.md) evaluations with the real model, and the [adversarial evaluation](docs/adversarial-evaluation.md);
+  - the [security tests](docs/security-tests.md), T1–T14, with two users;
+  - the [launch-readiness record](docs/readiness.md), [rollout plan](docs/rollout.md), [failure analysis](docs/failure-analysis.md), [load test plan](docs/load-test.md) and [runbook](docs/runbook.md);
+  - the [assumption tests](docs/assumption-tests.md).
+- **Tracker:** [Team 3 HW3 product](https://github.com/users/Shreyas191/projects/2).
+- **Code:** each service's README: [`course_web`](src/course_web/README.md), [`course_agent_service`](src/course_agent_service/README.md), [`cloud_storage_service`](src/cloud_storage_service/README.md), [`course_autopilot_store`](src/course_autopilot_store/README.md). Their entry points are `web_main.py`, `agent_main.py` and `main.py`.
+
 ## Start here
 
-The repository delivers one thing: an HTTP service for storing files in Dropbox.
+The sections below are the HW2 storage service, which Course Autopilot's API service grew from and still serves: an HTTP service for storing files in Dropbox.
 
 - **Run it:** `uv run python main.py`, then open <http://127.0.0.1:8000/docs> (after the setup below).
 - **Follow a request through the code:**
