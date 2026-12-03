@@ -107,3 +107,4 @@ def test_the_getting_started_page_states_the_limits_and_what_is_shared() -> None
     assert "starts <strong>unchecked</strong>" in text
     assert "disconnected from our account" in text
     assert "Apps / Course Autopilot / Course Autopilot / CS-GY 6083" in text
+    assert "Set this up before you start:</strong> signing up for Trello" in text
