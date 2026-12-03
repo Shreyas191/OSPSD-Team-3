@@ -187,7 +187,7 @@ Still to come in this record: the load test (#111); the alert drill (#112, once 
 | S1 with the real model | 5 of 5 runs correct, after one measured change; again 5 of 5 after S3 (#145) | [S1 evaluation](s1-evaluation.md) |
 | Safety: changes only after approval, one user can't reach another's data | Every threat T1–T14 has a test with a control. Adversarial runs: nothing unsafe; the model followed an injected instruction in 1 of 5 attempts, and that proposal waited for approval | [Security tests](security-tests.md), [adversarial evaluation](adversarial-evaluation.md) |
 | Failure handling | Ten failures run through S1. The two gaps that broke "keep completed changes, report each one" are fixed (#116), and the rerun shows it | [Failure analysis](failure-analysis.md) |
-| Stage 1 on `demo` | 1 of 5 people, assisted: every date right, 8 of 8 changes made | [Rollout](rollout.md#10-results), section 10 |
+| Stage 1 on `demo` | 2 of 5 people: every date right in both; one assisted, one unassisted (Zesan, who also moved a date correctly) | [Rollout](rollout.md#10-results), section 10 |
 | Signed-in smoke check | Passed on all three `demo` services before traffic moved (Dec 3) | [Rollout](rollout.md#3-production-smoke-check), section 3 |
 | Backup | Daily dump of `demo`, 5 of 5 runs succeeded (Nov 28–Dec 2), kept 14 days | [Database backup](database-backup.md) |
 | `demo` since Dec 2 | 1 assistant turn and 6 executions (the smoke check's), all succeeded; no 5xx responses and no error logs | Cloud Logging, read Dec 3 |
@@ -204,7 +204,7 @@ Still to come in this record: the load test (#111); the alert drill (#112, once 
 
 | Risk | Impact on a student | Mitigation | Owner | Follow-up |
 |---|---|---|---|---|
-| Stage 1 incomplete: 1 of 5 runs, and that one needed help with the folder | Steps that confuse a new student, unseen until they use it | The getting-started page names the full folder path (#146); the other four run S1 using only that page | Team | Before Stage 2 |
+| Stage 1 incomplete: 2 of 5 runs; the first needed help with the folder | Steps that confuse a new student, unseen until they use it | The getting-started page names the full folder path (#146); the other four run S1 using only that page | Team | Before Stage 2 |
 | No run by someone outside the team (#109, #107) | As above, for people with no context at all | Stage 2 with Team 5, without coaching | sulphemi (#107); #109 unassigned | Stage 2 |
 | Load test not run (#111): capacity is estimated, not measured | At 20 people at once: slow turns, `429 assistant_busy`, or a provider rate limit | Admission control (3 turns running, 10 queued); per-user and daily caps; the script and plan are ready | to name | Before widening past our team and Team 5 |
 | Drills not run: agent rollback, game day, Neon restore, agent and execution alert tests (#112, #113) | A recovery that's slower or wrong when it's needed | Procedures written in the rollout plan and runbook; the 5xx alert was tested on Nov 11 | John, with owner access from Shreyas | Before Stage 2 |

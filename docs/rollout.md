@@ -249,7 +249,7 @@ The queries use a read-only database role (section 9). Each run also writes one 
 | Agent release rollback | pending | | |
 | Game day (model key rejected) | pending | | |
 | Neon restore into a throwaway branch | pending | | |
-| Stage 1: our team on `demo` | Dec 1 (in progress) | **1 of 5 people**, with help: every date correct, but not "with no help". See below | Getting-started page (#146) |
+| Stage 1: our team on `demo` | Dec 1–3 (in progress) | **2 of 5 people.** Shreyas: every date correct, but with help. Zesan: every date correct, no help. See below | Getting-started page (#146); Trello set up beforehand; #169, #170 |
 | Stage 2: sister team on `demo` | pending | | |
 
 ### Stage 1, first run (Dec 1)
@@ -270,4 +270,23 @@ Shreyas, on `demo`, release `3d8e253`, with their own Google and Trello accounts
 - **The dates were compared with the syllabus after the run, not before approval.** Approving makes the changes at once, so the review page is the last chance to check them.
 - **Not checked:** the text of the plan document the run wrote.
 
-The other four people's runs are still to do.
+### Stage 1, second run (Dec 3)
+
+Zesan, on `demo`, release `c7f89c7`, with his own Google, Dropbox and Trello accounts and his own syllabus, following only the getting-started page.
+
+| Check | Result |
+|---|---|
+| Time | About 17 minutes from sign-in to the last change, 7–10 of them signing up for Trello |
+| Help needed | None |
+| Set up the course | The first turn stopped with "the assistant is busy" (Gemini answered `503` on its 5th call); sent again, it proposed. Approved: **3 of 3 changes done**, none failed or uncertain |
+| Dates | All correct, by Zesan's check against his syllabus |
+| Change the plan | "Move the final exam from Dec 21 to Dec 17": proposed, approved, **3 of 3 done**, and correct |
+| Errors | None from our services |
+
+**What it found:**
+
+- **One Gemini `503` lost a whole turn** (four model calls of reading), and the student had to send the request again. #169: retry it once inside the turn.
+- **The reply described the move backwards** ("from the 17th to the 21st"), although the proposal and the change were right. #170: state each change from the proposal, not the model's wording.
+- **Trello's sign-up was slow** because of the browser's cookie settings. The getting-started page now says to set Trello up before starting.
+
+The other three people's runs are still to do.
