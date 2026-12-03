@@ -90,9 +90,20 @@ What the pipeline checks before a revision gets traffic. The signed-in rows run 
 
 - **A smoke user** with its own Google, Dropbox and Trello test accounts signs in once through the interface, the real way.
 - **Apply `infra/smoke.tf` first.** Each deploy script runs this check, so the secret and the deployer's access to it must exist before the check is merged. Without access, Secret Manager answers the deployer `PERMISSION_DENIED` even for a secret that doesn't exist, and the check fails the deploy. With access and no version yet, it answers `NOT_FOUND`, and the check skips.
-- **Its session token** goes into Secret Manager as `smoke-session-<env>`, readable only by the deployer (`infra/smoke.tf`, which shows the command). The token is the `ca_session` cookie's value after signing in. The smoke user's Dropbox needs `Apps/Course Autopilot/Course Autopilot/Smoke Test/` with any readable file in it: the first `Course Autopilot` is the folder of the App folder app people connect to (#155), the second is where the API looks for courses.
-- **A session ends after 24 hours idle or 7 days in all.** So whoever is on duty keeps it alive with one call at the start of the day (`GET /auth/me` with it). That step goes into the runbook along with the smoke check.
-- **On Dec 1,** someone signs in as the smoke user again and reconnects its Calendar, which covers launch week. The Google OAuth app is in Testing mode, where refresh tokens expire after 7 days, so the Calendar connection lapses weekly too.
+- **Its session token** goes into Secret Manager as `smoke-session-<env>`, readable only by the deployer (`infra/smoke.tf`, which shows the command). The token is the `ca_session` cookie's value after signing in. Copy it from the browser's developer tools, **Network** tab: reload the page, open its request, and take the value after `ca_session=` in the `Cookie` request header. The **Application** tab's cookie list can be stale, and `ca_csrf` looks the same (43 characters) but signs nobody in. The smoke user's Dropbox needs `Apps/Course Autopilot/Course Autopilot/Smoke Test/` with any readable file in it: the first `Course Autopilot` is the folder of the App folder app people connect to (#155), the second is where the API looks for courses.
+- **A session ends after 24 hours idle or 7 days in all,** and the Calendar connection lapses after 7 days too (the Google OAuth app is in Testing mode). Any deploy uses the session; on a day without one, the [runbook](runbook.md#keeping-the-signed-in-smoke-check-working) has the one call that keeps it alive, and what to do after 7 days.
+
+**Status (Dec 3):** set up on `demo` only. `test` has no session, so its deploys warn and go on. The smoke user is Shreyas's own Google, Dropbox and Trello accounts, signed in on Dec 3 at 15:51 UTC: the session ends by **Dec 10, 15:51 UTC**, and the Calendar connection (15:48 UTC) lapses about then. Each deploy adds and removes "Smoke check" events in that calendar.
+
+**First run** (Dec 3, CircleCI job 2945, release `c7f89c7`, a rerun of its workflow): on all three `demo` services, before traffic moved, every signed-in step passed.
+
+| Deploy step | Provider access | Interface | Agent turn | Calendar round trip |
+|---|---|---|---|---|
+| API service | pass | | | pass: made, read back and removed |
+| Agent service | pass | | pass: replied, naming "Smoke Test" | pass |
+| Interface | pass | pass: the course list shows "Smoke Test" | | pass |
+
+Sign-in has no line of its own: every later step uses the stored session. On `test` (job 2942) each step warned "no smoke session" and the deploy went on, as designed.
 
 After each deploy, before traffic moves, the smoke check:
 
@@ -225,7 +236,7 @@ The queries use a read-only database role (section 9). Each run also writes one 
 - **The on-duty person:**
   - checks the agent and API dashboards at the start, middle and end of the day, and Gemini's daily use in AI Studio;
   - handles alert emails within 30 minutes during hours, using the runbook;
-  - renews the smoke user's session (section 3);
+  - keeps the smoke user's session alive (section 3). Reading it needs the project owner, since only the deployer can read the secret otherwise;
   - runs the reconciliation queries (section 8);
   - answers support requests within 2 hours.
 - **Database access for whoever is on duty:** today only Shreyas can reach the `demo` database.
@@ -251,6 +262,7 @@ The queries use a read-only database role (section 9). Each run also writes one 
 | Neon restore into a throwaway branch | pending | | |
 | Stage 1: our team on `demo` | Dec 1 (in progress) | **1 of 5 people**, with help: every date correct, but not "with no help". See below | Getting-started page (#146) |
 | Stage 2: sister team on `demo` | pending | | |
+| Signed-in smoke check on `demo` | Dec 3 | Passed on all three services (job 2945); see section 3 | Copying the session: the Network tab, not the cookie list |
 
 ### Stage 1, first run (Dec 1)
 

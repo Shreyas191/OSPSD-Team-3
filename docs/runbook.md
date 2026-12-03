@@ -190,6 +190,29 @@ To find stuck proposals (read-only):
 SELECT id, created_at, decided_at, heartbeat_at FROM proposals WHERE status = 'executing';
 ```
 
+## Keeping the signed-in smoke check working
+
+Each deploy checks `demo` as the smoke user ([Rollout](rollout.md#3-production-smoke-check), section 3). When the user's session or Calendar connection lapses, the check **warns and skips** instead of failing, so a deploy log full of warnings means it stopped testing anything. Look for `warning:` after `== Signed-in smoke check`.
+
+**Each morning with no deploy since yesterday:** one call keeps the session alive (24 hours idle ends it). It needs read access to `smoke-session-demo`, which today means the project owner. The token goes from Secret Manager straight into curl's header input, never onto the command line or the screen:
+
+```bash
+export CLOUDSDK_CONFIG=$HOME/.config/gcloud-ospsd
+gcloud secrets versions access latest --secret=smoke-session-demo --project=ospsd-team3 \
+  | sed 's/^/Authorization: Bearer /' \
+  | curl -s -o /dev/null -w 'GET /auth/me -> %{http_code}\n' -H @- \
+      https://cloud-storage-service-demo-gyesjhieva-uc.a.run.app/auth/me
+```
+
+`200`: alive for another 24 hours. `401`: it lapsed; sign in again as below.
+
+**After 7 days, or after a `401`:**
+
+1. In a private window, sign in on `demo` as the smoke user. If Google Calendar shows **Needs reconnecting** on Connections, reconnect it.
+2. Copy the new session from the developer tools' **Network** tab: reload, open the page's request, and take the value after `ca_session=` in the `Cookie` header. Not the Application tab's cookie list, which can be stale; and not `ca_csrf`, which looks the same.
+3. Add it as a new version with the hidden-prompt command in `infra/smoke.tf`, then close the window **without signing out**.
+4. Run the call above (expect `200`), then destroy the old version: `gcloud secrets versions destroy <old version> --secret=smoke-session-demo --project=ospsd-team3`.
+
 ## Alert test record
 
 | Date | Environment | How it was triggered | Opened (email received) | Closed | Notes |
