@@ -546,7 +546,7 @@ def save(path: str, args: argparse.Namespace, run_id: str, rec: Recorder, summar
         "setups": [asdict(s) for s in rec.setups],
         "samples": [asdict(s) for s in rec.samples],
     }
-    Path(path).write_text(json.dumps(result, indent=2), encoding="utf-8")
+    Path(path).write_text(json.dumps(result, indent=2, default=sorted), encoding="utf-8")
 
 
 async def main_async(args: argparse.Namespace) -> int:

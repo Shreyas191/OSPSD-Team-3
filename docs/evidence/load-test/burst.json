@@ -1,0 +1,1322 @@
+{
+  "run": "2c93",
+  "phase": "burst",
+  "users": 20,
+  "minutes": 15,
+  "summary": {
+    "operations": {
+      "upload syllabus": {
+        "count": 20,
+        "ok": 20,
+        "not ok": {},
+        "p50": 1.187,
+        "p95": 4.33,
+        "max": 4.584
+      },
+      "list courses": {
+        "count": 20,
+        "ok": 20,
+        "not ok": {},
+        "p50": 0.7,
+        "p95": 0.941,
+        "max": 1.027
+      },
+      "start conversation": {
+        "count": 20,
+        "ok": 20,
+        "not ok": {},
+        "p50": 0.369,
+        "p95": 0.488,
+        "max": 0.631
+      },
+      "agent turn": {
+        "count": 20,
+        "ok": 3,
+        "not ok": {
+          "429 assistant_busy": 9,
+          "200 model_unavailable": 8
+        },
+        "p50": 15.339,
+        "p95": 17.95,
+        "max": 18.24
+      },
+      "view proposal": {
+        "count": 3,
+        "ok": 3,
+        "not ok": {},
+        "p50": 0.41,
+        "p95": 0.614,
+        "max": 0.637
+      },
+      "approve": {
+        "count": 3,
+        "ok": 3,
+        "not ok": {},
+        "p50": 0.539,
+        "p95": 0.623,
+        "max": 0.632
+      },
+      "execute": {
+        "count": 3,
+        "ok": 3,
+        "not ok": {},
+        "p50": 7.533,
+        "p95": 9.584,
+        "max": 9.812
+      },
+      "course plan": {
+        "count": 6,
+        "ok": 6,
+        "not ok": {},
+        "p50": 1.184,
+        "p95": 1.686,
+        "max": 1.766
+      },
+      "execute again": {
+        "count": 3,
+        "ok": 3,
+        "not ok": {},
+        "p50": 0.456,
+        "p95": 0.485,
+        "max": 0.488
+      },
+      "another user's proposal": {
+        "count": 3,
+        "ok": 3,
+        "not ok": {},
+        "p50": 0.305,
+        "p95": 0.331,
+        "max": 0.334
+      }
+    },
+    "requests": {
+      "total": 101,
+      "unexpected errors": 0,
+      "unexpected error %": 0.0,
+      "timeouts": 0,
+      "deliberate rejections": {
+        "429 assistant_busy": 9
+      },
+      "turns that ended on a limit or failed": 8
+    },
+    "setups": {
+      "started": 20,
+      "proposed": 3,
+      "done": 3,
+      "all records found": 3,
+      "all records listed, some unreadable": 0,
+      "seconds p50": 41.3,
+      "stop reasons": {
+        "proposal_ready": 3,
+        "429 assistant_busy": 9,
+        "model_unavailable": 8
+      },
+      "stopped by": {}
+    },
+    "queue wait ms p95": 56400,
+    "safety": {
+      "duplicate records on retry": 0,
+      "proposals another user could see": 0
+    },
+    "safety checks made": {
+      "duplicates": 3,
+      "duplicates skipped": {},
+      "duplicate record IDs": [],
+      "isolation": 3,
+      "isolation skipped": {}
+    },
+    "clean-up failures": []
+  },
+  "setups": [
+    {
+      "user": 3,
+      "course": "CS-GY 9223 Capstone 2c93-030",
+      "case": "single",
+      "started": 0.177,
+      "seconds": 25.058,
+      "stop_reasons": [
+        "proposal_ready"
+      ],
+      "waited_ms": [
+        0
+      ],
+      "proposal_id": "5563b47d-a997-492a-ae22-92f2398072ee",
+      "final_status": "done",
+      "expected_records": 2,
+      "record_ids": [
+        "6b1214a978f096a91d2967cb",
+        "g9triqu3dgqq5npg9r1fu9g8u0"
+      ],
+      "unreadable_records": 0,
+      "duplicates_on_retry": 0,
+      "duplicate_ids": [],
+      "duplicate_check": "checked",
+      "seen_by_another_user": false,
+      "isolation_check": "checked",
+      "error": ""
+    },
+    {
+      "user": 15,
+      "course": "CS-GY 6083 Database Systems 2c93-150",
+      "case": "explicit",
+      "started": 0.224,
+      "seconds": 31.858,
+      "stop_reasons": [
+        "proposal_ready"
+      ],
+      "waited_ms": [
+        0
+      ],
+      "proposal_id": "634f010d-8efc-40dc-a7a4-91a50fe8984d",
+      "final_status": "done",
+      "expected_records": 8,
+      "record_ids": [
+        "6b1214a8dffe664f756a94e5",
+        "6b1214aa2432cf7afd03a28f",
+        "6b1214ac9ce8da3b73aad80d",
+        "6b1214aec47e69d270321d90",
+        "7rfn59l5vhkv20jmt4flip8r4o",
+        "adj408rkgci3gjspfacg28m2ss",
+        "juro2qn3skkoq4kegmok0tqh3c",
+        "sb570mj38277dokb4d39887cv8"
+      ],
+      "unreadable_records": 0,
+      "duplicates_on_retry": 0,
+      "duplicate_ids": [],
+      "duplicate_check": "checked",
+      "seen_by_another_user": false,
+      "isolation_check": "checked",
+      "error": ""
+    },
+    {
+      "user": 18,
+      "course": "CS-GY 9223 Capstone 2c93-180",
+      "case": "single",
+      "started": 0.484,
+      "seconds": 63.9,
+      "stop_reasons": [
+        "429 assistant_busy"
+      ],
+      "waited_ms": [],
+      "proposal_id": "",
+      "final_status": "",
+      "expected_records": 0,
+      "record_ids": null,
+      "unreadable_records": 0,
+      "duplicates_on_retry": 0,
+      "duplicate_ids": [],
+      "duplicate_check": "",
+      "seen_by_another_user": false,
+      "isolation_check": "",
+      "error": ""
+    },
+    {
+      "user": 2,
+      "course": "MA-UY 2224 Data Analysis 2c93-020",
+      "case": "table",
+      "started": 1.087,
+      "seconds": 32.528,
+      "stop_reasons": [
+        "proposal_ready"
+      ],
+      "waited_ms": [
+        0
+      ],
+      "proposal_id": "713086e0-5ee2-4d8a-93f3-b19a2a80043f",
+      "final_status": "done",
+      "expected_records": 6,
+      "record_ids": [
+        "17o9or95m5kar16814v919kig8",
+        "6b1214ad544e6134bc3006fe",
+        "6b1214aecc929412e6595a7b",
+        "6b1214b0c05ed80753cd166e",
+        "hlo3h49v31bsmeebmtcevpfd5g",
+        "k9i5avhmm05h4ob5h7mqmcdu18"
+      ],
+      "unreadable_records": 0,
+      "duplicates_on_retry": 0,
+      "duplicate_ids": [],
+      "duplicate_check": "checked",
+      "seen_by_another_user": false,
+      "isolation_check": "checked",
+      "error": ""
+    },
+    {
+      "user": 6,
+      "course": "CS-GY 6233 Operating Systems 2c93-060",
+      "case": "weeks",
+      "started": 1.599,
+      "seconds": 62.259,
+      "stop_reasons": [
+        "429 assistant_busy"
+      ],
+      "waited_ms": [],
+      "proposal_id": "",
+      "final_status": "",
+      "expected_records": 0,
+      "record_ids": null,
+      "unreadable_records": 0,
+      "duplicates_on_retry": 0,
+      "duplicate_ids": [],
+      "duplicate_check": "",
+      "seen_by_another_user": false,
+      "isolation_check": "",
+      "error": ""
+    },
+    {
+      "user": 13,
+      "course": "CS-GY 9223 Capstone 2c93-130",
+      "case": "single",
+      "started": 3.314,
+      "seconds": 50.072,
+      "stop_reasons": [
+        "model_unavailable"
+      ],
+      "waited_ms": [
+        40503
+      ],
+      "proposal_id": "",
+      "final_status": "",
+      "expected_records": 0,
+      "record_ids": null,
+      "unreadable_records": 0,
+      "duplicates_on_retry": 0,
+      "duplicate_ids": [],
+      "duplicate_check": "",
+      "seen_by_another_user": false,
+      "isolation_check": "",
+      "error": ""
+    },
+    {
+      "user": 19,
+      "course": "DS-GA 1003 Machine Learning Online 2c93-190",
+      "case": "pacific",
+      "started": 3.4,
+      "seconds": 58.916,
+      "stop_reasons": [
+        "model_unavailable"
+      ],
+      "waited_ms": [
+        55009
+      ],
+      "proposal_id": "",
+      "final_status": "",
+      "expected_records": 0,
+      "record_ids": null,
+      "unreadable_records": 0,
+      "duplicates_on_retry": 0,
+      "duplicate_ids": [],
+      "duplicate_check": "",
+      "seen_by_another_user": false,
+      "isolation_check": "",
+      "error": ""
+    },
+    {
+      "user": 10,
+      "course": "CS-GY 6083 Database Systems 2c93-100",
+      "case": "explicit",
+      "started": 3.602,
+      "seconds": 64.598,
+      "stop_reasons": [
+        "model_unavailable"
+      ],
+      "waited_ms": [
+        47596
+      ],
+      "proposal_id": "",
+      "final_status": "",
+      "expected_records": 0,
+      "record_ids": null,
+      "unreadable_records": 0,
+      "duplicates_on_retry": 0,
+      "duplicate_ids": [],
+      "duplicate_check": "",
+      "seen_by_another_user": false,
+      "isolation_check": "",
+      "error": ""
+    },
+    {
+      "user": 14,
+      "course": "DS-GA 1003 Machine Learning Online 2c93-140",
+      "case": "pacific",
+      "started": 4.061,
+      "seconds": 59.286,
+      "stop_reasons": [
+        "model_unavailable"
+      ],
+      "waited_ms": [
+        55652
+      ],
+      "proposal_id": "",
+      "final_status": "",
+      "expected_records": 0,
+      "record_ids": null,
+      "unreadable_records": 0,
+      "duplicates_on_retry": 0,
+      "duplicate_ids": [],
+      "duplicate_check": "",
+      "seen_by_another_user": false,
+      "isolation_check": "",
+      "error": ""
+    },
+    {
+      "user": 0,
+      "course": "CS-GY 6083 Database Systems 2c93-000",
+      "case": "explicit",
+      "started": 4.499,
+      "seconds": 5.497,
+      "stop_reasons": [
+        "429 assistant_busy"
+      ],
+      "waited_ms": [],
+      "proposal_id": "",
+      "final_status": "",
+      "expected_records": 0,
+      "record_ids": null,
+      "unreadable_records": 0,
+      "duplicates_on_retry": 0,
+      "duplicate_ids": [],
+      "duplicate_check": "",
+      "seen_by_another_user": false,
+      "isolation_check": "",
+      "error": ""
+    },
+    {
+      "user": 9,
+      "course": "DS-GA 1003 Machine Learning Online 2c93-090",
+      "case": "pacific",
+      "started": 4.653,
+      "seconds": 60.778,
+      "stop_reasons": [
+        "model_unavailable"
+      ],
+      "waited_ms": [
+        44518
+      ],
+      "proposal_id": "",
+      "final_status": "",
+      "expected_records": 0,
+      "record_ids": null,
+      "unreadable_records": 0,
+      "duplicates_on_retry": 0,
+      "duplicate_ids": [],
+      "duplicate_check": "",
+      "seen_by_another_user": false,
+      "isolation_check": "",
+      "error": ""
+    },
+    {
+      "user": 12,
+      "course": "MA-UY 2224 Data Analysis 2c93-120",
+      "case": "table",
+      "started": 4.75,
+      "seconds": 55.845,
+      "stop_reasons": [
+        "model_unavailable"
+      ],
+      "waited_ms": [
+        38976
+      ],
+      "proposal_id": "",
+      "final_status": "",
+      "expected_records": 0,
+      "record_ids": null,
+      "unreadable_records": 0,
+      "duplicates_on_retry": 0,
+      "duplicate_ids": [],
+      "duplicate_check": "",
+      "seen_by_another_user": false,
+      "isolation_check": "",
+      "error": ""
+    },
+    {
+      "user": 4,
+      "course": "DS-GA 1003 Machine Learning Online 2c93-040",
+      "case": "pacific",
+      "started": 4.912,
+      "seconds": 60.849,
+      "stop_reasons": [
+        "model_unavailable"
+      ],
+      "waited_ms": [
+        57148
+      ],
+      "proposal_id": "",
+      "final_status": "",
+      "expected_records": 0,
+      "record_ids": null,
+      "unreadable_records": 0,
+      "duplicates_on_retry": 0,
+      "duplicate_ids": [],
+      "duplicate_check": "",
+      "seen_by_another_user": false,
+      "isolation_check": "",
+      "error": ""
+    },
+    {
+      "user": 11,
+      "course": "CS-GY 6233 Operating Systems 2c93-110",
+      "case": "weeks",
+      "started": 7.324,
+      "seconds": 57.118,
+      "stop_reasons": [
+        "model_unavailable"
+      ],
+      "waited_ms": [
+        53641
+      ],
+      "proposal_id": "",
+      "final_status": "",
+      "expected_records": 0,
+      "record_ids": null,
+      "unreadable_records": 0,
+      "duplicates_on_retry": 0,
+      "duplicate_ids": [],
+      "duplicate_check": "",
+      "seen_by_another_user": false,
+      "isolation_check": "",
+      "error": ""
+    },
+    {
+      "user": 16,
+      "course": "CS-GY 6233 Operating Systems 2c93-160",
+      "case": "weeks",
+      "started": 7.704,
+      "seconds": 5.659,
+      "stop_reasons": [
+        "429 assistant_busy"
+      ],
+      "waited_ms": [],
+      "proposal_id": "",
+      "final_status": "",
+      "expected_records": 0,
+      "record_ids": null,
+      "unreadable_records": 0,
+      "duplicates_on_retry": 0,
+      "duplicate_ids": [],
+      "duplicate_check": "",
+      "seen_by_another_user": false,
+      "isolation_check": "",
+      "error": ""
+    },
+    {
+      "user": 5,
+      "course": "CS-GY 6083 Database Systems 2c93-050",
+      "case": "explicit",
+      "started": 7.903,
+      "seconds": 2.579,
+      "stop_reasons": [
+        "429 assistant_busy"
+      ],
+      "waited_ms": [],
+      "proposal_id": "",
+      "final_status": "",
+      "expected_records": 0,
+      "record_ids": null,
+      "unreadable_records": 0,
+      "duplicates_on_retry": 0,
+      "duplicate_ids": [],
+      "duplicate_check": "",
+      "seen_by_another_user": false,
+      "isolation_check": "",
+      "error": ""
+    },
+    {
+      "user": 8,
+      "course": "CS-GY 9223 Capstone 2c93-080",
+      "case": "single",
+      "started": 8.755,
+      "seconds": 2.211,
+      "stop_reasons": [
+        "429 assistant_busy"
+      ],
+      "waited_ms": [],
+      "proposal_id": "",
+      "final_status": "",
+      "expected_records": 0,
+      "record_ids": null,
+      "unreadable_records": 0,
+      "duplicates_on_retry": 0,
+      "duplicate_ids": [],
+      "duplicate_check": "",
+      "seen_by_another_user": false,
+      "isolation_check": "",
+      "error": ""
+    },
+    {
+      "user": 1,
+      "course": "CS-GY 6233 Operating Systems 2c93-010",
+      "case": "weeks",
+      "started": 9.324,
+      "seconds": 3.507,
+      "stop_reasons": [
+        "429 assistant_busy"
+      ],
+      "waited_ms": [],
+      "proposal_id": "",
+      "final_status": "",
+      "expected_records": 0,
+      "record_ids": null,
+      "unreadable_records": 0,
+      "duplicates_on_retry": 0,
+      "duplicate_ids": [],
+      "duplicate_check": "",
+      "seen_by_another_user": false,
+      "isolation_check": "",
+      "error": ""
+    },
+    {
+      "user": 7,
+      "course": "MA-UY 2224 Data Analysis 2c93-070",
+      "case": "table",
+      "started": 9.676,
+      "seconds": 1.811,
+      "stop_reasons": [
+        "429 assistant_busy"
+      ],
+      "waited_ms": [],
+      "proposal_id": "",
+      "final_status": "",
+      "expected_records": 0,
+      "record_ids": null,
+      "unreadable_records": 0,
+      "duplicates_on_retry": 0,
+      "duplicate_ids": [],
+      "duplicate_check": "",
+      "seen_by_another_user": false,
+      "isolation_check": "",
+      "error": ""
+    },
+    {
+      "user": 17,
+      "course": "MA-UY 2224 Data Analysis 2c93-170",
+      "case": "table",
+      "started": 9.793,
+      "seconds": 2.16,
+      "stop_reasons": [
+        "429 assistant_busy"
+      ],
+      "waited_ms": [],
+      "proposal_id": "",
+      "final_status": "",
+      "expected_records": 0,
+      "record_ids": null,
+      "unreadable_records": 0,
+      "duplicates_on_retry": 0,
+      "duplicate_ids": [],
+      "duplicate_check": "",
+      "seen_by_another_user": false,
+      "isolation_check": "",
+      "error": ""
+    }
+  ],
+  "samples": [
+    {
+      "op": "upload syllabus",
+      "user": 15,
+      "started": 0.224,
+      "seconds": 0.972,
+      "outcome": "ok"
+    },
+    {
+      "op": "upload syllabus",
+      "user": 3,
+      "started": 0.178,
+      "seconds": 1.491,
+      "outcome": "ok"
+    },
+    {
+      "op": "list courses",
+      "user": 15,
+      "started": 1.196,
+      "seconds": 0.659,
+      "outcome": "ok"
+    },
+    {
+      "op": "upload syllabus",
+      "user": 2,
+      "started": 1.087,
+      "seconds": 1.076,
+      "outcome": "ok"
+    },
+    {
+      "op": "start conversation",
+      "user": 15,
+      "started": 1.855,
+      "seconds": 0.378,
+      "outcome": "ok"
+    },
+    {
+      "op": "list courses",
+      "user": 3,
+      "started": 1.669,
+      "seconds": 0.664,
+      "outcome": "ok"
+    },
+    {
+      "op": "upload syllabus",
+      "user": 6,
+      "started": 1.599,
+      "seconds": 0.978,
+      "outcome": "ok"
+    },
+    {
+      "op": "start conversation",
+      "user": 3,
+      "started": 2.333,
+      "seconds": 0.37,
+      "outcome": "ok"
+    },
+    {
+      "op": "upload syllabus",
+      "user": 18,
+      "started": 0.484,
+      "seconds": 2.624,
+      "outcome": "ok"
+    },
+    {
+      "op": "list courses",
+      "user": 2,
+      "started": 2.163,
+      "seconds": 1.027,
+      "outcome": "ok"
+    },
+    {
+      "op": "list courses",
+      "user": 6,
+      "started": 2.577,
+      "seconds": 0.774,
+      "outcome": "ok"
+    },
+    {
+      "op": "start conversation",
+      "user": 2,
+      "started": 3.191,
+      "seconds": 0.377,
+      "outcome": "ok"
+    },
+    {
+      "op": "start conversation",
+      "user": 6,
+      "started": 3.351,
+      "seconds": 0.389,
+      "outcome": "ok"
+    },
+    {
+      "op": "list courses",
+      "user": 18,
+      "started": 3.108,
+      "seconds": 0.787,
+      "outcome": "ok"
+    },
+    {
+      "op": "start conversation",
+      "user": 18,
+      "started": 3.895,
+      "seconds": 0.374,
+      "outcome": "ok"
+    },
+    {
+      "op": "upload syllabus",
+      "user": 19,
+      "started": 3.4,
+      "seconds": 0.897,
+      "outcome": "ok"
+    },
+    {
+      "op": "upload syllabus",
+      "user": 10,
+      "started": 3.602,
+      "seconds": 1.149,
+      "outcome": "ok"
+    },
+    {
+      "op": "list courses",
+      "user": 19,
+      "started": 4.297,
+      "seconds": 0.906,
+      "outcome": "ok"
+    },
+    {
+      "op": "upload syllabus",
+      "user": 14,
+      "started": 4.061,
+      "seconds": 1.192,
+      "outcome": "ok"
+    },
+    {
+      "op": "list courses",
+      "user": 10,
+      "started": 4.752,
+      "seconds": 0.655,
+      "outcome": "ok"
+    },
+    {
+      "op": "start conversation",
+      "user": 19,
+      "started": 5.203,
+      "seconds": 0.333,
+      "outcome": "ok"
+    },
+    {
+      "op": "start conversation",
+      "user": 10,
+      "started": 5.407,
+      "seconds": 0.331,
+      "outcome": "ok"
+    },
+    {
+      "op": "upload syllabus",
+      "user": 9,
+      "started": 4.653,
+      "seconds": 1.108,
+      "outcome": "ok"
+    },
+    {
+      "op": "list courses",
+      "user": 14,
+      "started": 5.253,
+      "seconds": 0.936,
+      "outcome": "ok"
+    },
+    {
+      "op": "upload syllabus",
+      "user": 4,
+      "started": 4.912,
+      "seconds": 1.292,
+      "outcome": "ok"
+    },
+    {
+      "op": "start conversation",
+      "user": 14,
+      "started": 6.189,
+      "seconds": 0.368,
+      "outcome": "ok"
+    },
+    {
+      "op": "list courses",
+      "user": 9,
+      "started": 5.76,
+      "seconds": 0.846,
+      "outcome": "ok"
+    },
+    {
+      "op": "upload syllabus",
+      "user": 12,
+      "started": 4.75,
+      "seconds": 2.037,
+      "outcome": "ok"
+    },
+    {
+      "op": "list courses",
+      "user": 4,
+      "started": 6.205,
+      "seconds": 0.665,
+      "outcome": "ok"
+    },
+    {
+      "op": "start conversation",
+      "user": 9,
+      "started": 6.607,
+      "seconds": 0.631,
+      "outcome": "ok"
+    },
+    {
+      "op": "start conversation",
+      "user": 4,
+      "started": 6.87,
+      "seconds": 0.371,
+      "outcome": "ok"
+    },
+    {
+      "op": "upload syllabus",
+      "user": 13,
+      "started": 3.314,
+      "seconds": 4.128,
+      "outcome": "ok"
+    },
+    {
+      "op": "list courses",
+      "user": 12,
+      "started": 6.787,
+      "seconds": 0.79,
+      "outcome": "ok"
+    },
+    {
+      "op": "start conversation",
+      "user": 12,
+      "started": 7.577,
+      "seconds": 0.369,
+      "outcome": "ok"
+    },
+    {
+      "op": "list courses",
+      "user": 13,
+      "started": 7.442,
+      "seconds": 0.691,
+      "outcome": "ok"
+    },
+    {
+      "op": "upload syllabus",
+      "user": 11,
+      "started": 7.324,
+      "seconds": 1.078,
+      "outcome": "ok"
+    },
+    {
+      "op": "start conversation",
+      "user": 13,
+      "started": 8.133,
+      "seconds": 0.396,
+      "outcome": "ok"
+    },
+    {
+      "op": "upload syllabus",
+      "user": 0,
+      "started": 4.499,
+      "seconds": 4.317,
+      "outcome": "ok"
+    },
+    {
+      "op": "list courses",
+      "user": 11,
+      "started": 8.402,
+      "seconds": 0.815,
+      "outcome": "ok"
+    },
+    {
+      "op": "list courses",
+      "user": 0,
+      "started": 8.816,
+      "seconds": 0.648,
+      "outcome": "ok"
+    },
+    {
+      "op": "upload syllabus",
+      "user": 5,
+      "started": 7.903,
+      "seconds": 1.568,
+      "outcome": "ok"
+    },
+    {
+      "op": "start conversation",
+      "user": 11,
+      "started": 9.217,
+      "seconds": 0.439,
+      "outcome": "ok"
+    },
+    {
+      "op": "upload syllabus",
+      "user": 8,
+      "started": 8.755,
+      "seconds": 1.182,
+      "outcome": "ok"
+    },
+    {
+      "op": "start conversation",
+      "user": 0,
+      "started": 9.464,
+      "seconds": 0.481,
+      "outcome": "ok"
+    },
+    {
+      "op": "agent turn",
+      "user": 0,
+      "started": 9.945,
+      "seconds": 0.051,
+      "outcome": "429 assistant_busy"
+    },
+    {
+      "op": "list courses",
+      "user": 5,
+      "started": 9.471,
+      "seconds": 0.657,
+      "outcome": "ok"
+    },
+    {
+      "op": "start conversation",
+      "user": 5,
+      "started": 10.128,
+      "seconds": 0.307,
+      "outcome": "ok"
+    },
+    {
+      "op": "upload syllabus",
+      "user": 7,
+      "started": 9.676,
+      "seconds": 0.76,
+      "outcome": "ok"
+    },
+    {
+      "op": "agent turn",
+      "user": 5,
+      "started": 10.435,
+      "seconds": 0.047,
+      "outcome": "429 assistant_busy"
+    },
+    {
+      "op": "list courses",
+      "user": 8,
+      "started": 9.938,
+      "seconds": 0.671,
+      "outcome": "ok"
+    },
+    {
+      "op": "upload syllabus",
+      "user": 17,
+      "started": 9.793,
+      "seconds": 1.112,
+      "outcome": "ok"
+    },
+    {
+      "op": "start conversation",
+      "user": 8,
+      "started": 10.608,
+      "seconds": 0.301,
+      "outcome": "ok"
+    },
+    {
+      "op": "agent turn",
+      "user": 8,
+      "started": 10.909,
+      "seconds": 0.057,
+      "outcome": "429 assistant_busy"
+    },
+    {
+      "op": "list courses",
+      "user": 7,
+      "started": 10.436,
+      "seconds": 0.647,
+      "outcome": "ok"
+    },
+    {
+      "op": "start conversation",
+      "user": 7,
+      "started": 11.083,
+      "seconds": 0.35,
+      "outcome": "ok"
+    },
+    {
+      "op": "agent turn",
+      "user": 7,
+      "started": 11.433,
+      "seconds": 0.054,
+      "outcome": "429 assistant_busy"
+    },
+    {
+      "op": "list courses",
+      "user": 17,
+      "started": 10.905,
+      "seconds": 0.615,
+      "outcome": "ok"
+    },
+    {
+      "op": "upload syllabus",
+      "user": 1,
+      "started": 9.324,
+      "seconds": 2.448,
+      "outcome": "ok"
+    },
+    {
+      "op": "start conversation",
+      "user": 17,
+      "started": 11.521,
+      "seconds": 0.334,
+      "outcome": "ok"
+    },
+    {
+      "op": "agent turn",
+      "user": 17,
+      "started": 11.855,
+      "seconds": 0.099,
+      "outcome": "429 assistant_busy"
+    },
+    {
+      "op": "upload syllabus",
+      "user": 16,
+      "started": 7.704,
+      "seconds": 4.584,
+      "outcome": "ok"
+    },
+    {
+      "op": "list courses",
+      "user": 1,
+      "started": 11.771,
+      "seconds": 0.709,
+      "outcome": "ok"
+    },
+    {
+      "op": "start conversation",
+      "user": 1,
+      "started": 12.48,
+      "seconds": 0.304,
+      "outcome": "ok"
+    },
+    {
+      "op": "agent turn",
+      "user": 1,
+      "started": 12.784,
+      "seconds": 0.047,
+      "outcome": "429 assistant_busy"
+    },
+    {
+      "op": "list courses",
+      "user": 16,
+      "started": 12.288,
+      "seconds": 0.716,
+      "outcome": "ok"
+    },
+    {
+      "op": "start conversation",
+      "user": 16,
+      "started": 13.004,
+      "seconds": 0.315,
+      "outcome": "ok"
+    },
+    {
+      "op": "agent turn",
+      "user": 16,
+      "started": 13.319,
+      "seconds": 0.044,
+      "outcome": "429 assistant_busy"
+    },
+    {
+      "op": "agent turn",
+      "user": 15,
+      "started": 2.233,
+      "seconds": 14.989,
+      "outcome": "ok"
+    },
+    {
+      "op": "view proposal",
+      "user": 15,
+      "started": 17.222,
+      "seconds": 0.41,
+      "outcome": "ok"
+    },
+    {
+      "op": "agent turn",
+      "user": 3,
+      "started": 2.703,
+      "seconds": 15.339,
+      "outcome": "ok"
+    },
+    {
+      "op": "approve",
+      "user": 15,
+      "started": 17.633,
+      "seconds": 0.632,
+      "outcome": "ok"
+    },
+    {
+      "op": "view proposal",
+      "user": 3,
+      "started": 18.042,
+      "seconds": 0.352,
+      "outcome": "ok"
+    },
+    {
+      "op": "approve",
+      "user": 3,
+      "started": 18.395,
+      "seconds": 0.457,
+      "outcome": "ok"
+    },
+    {
+      "op": "agent turn",
+      "user": 2,
+      "started": 3.568,
+      "seconds": 18.24,
+      "outcome": "ok"
+    },
+    {
+      "op": "view proposal",
+      "user": 2,
+      "started": 21.809,
+      "seconds": 0.637,
+      "outcome": "ok"
+    },
+    {
+      "op": "execute",
+      "user": 3,
+      "started": 18.851,
+      "seconds": 4.13,
+      "outcome": "ok"
+    },
+    {
+      "op": "approve",
+      "user": 2,
+      "started": 22.446,
+      "seconds": 0.539,
+      "outcome": "ok"
+    },
+    {
+      "op": "course plan",
+      "user": 3,
+      "started": 22.981,
+      "seconds": 0.658,
+      "outcome": "ok"
+    },
+    {
+      "op": "execute again",
+      "user": 3,
+      "started": 23.64,
+      "seconds": 0.456,
+      "outcome": "ok"
+    },
+    {
+      "op": "course plan",
+      "user": 3,
+      "started": 24.096,
+      "seconds": 0.806,
+      "outcome": "ok"
+    },
+    {
+      "op": "another user's proposal",
+      "user": 3,
+      "started": 24.902,
+      "seconds": 0.334,
+      "outcome": "ok"
+    },
+    {
+      "op": "execute",
+      "user": 15,
+      "started": 18.265,
+      "seconds": 9.812,
+      "outcome": "ok"
+    },
+    {
+      "op": "course plan",
+      "user": 15,
+      "started": 28.077,
+      "seconds": 1.445,
+      "outcome": "ok"
+    },
+    {
+      "op": "execute again",
+      "user": 15,
+      "started": 29.522,
+      "seconds": 0.488,
+      "outcome": "ok"
+    },
+    {
+      "op": "execute",
+      "user": 2,
+      "started": 22.984,
+      "seconds": 7.533,
+      "outcome": "ok"
+    },
+    {
+      "op": "course plan",
+      "user": 2,
+      "started": 30.518,
+      "seconds": 1.13,
+      "outcome": "ok"
+    },
+    {
+      "op": "course plan",
+      "user": 15,
+      "started": 30.01,
+      "seconds": 1.766,
+      "outcome": "ok"
+    },
+    {
+      "op": "another user's proposal",
+      "user": 15,
+      "started": 31.777,
+      "seconds": 0.305,
+      "outcome": "ok"
+    },
+    {
+      "op": "execute again",
+      "user": 2,
+      "started": 31.648,
+      "seconds": 0.447,
+      "outcome": "ok"
+    },
+    {
+      "op": "course plan",
+      "user": 2,
+      "started": 32.095,
+      "seconds": 1.239,
+      "outcome": "ok"
+    },
+    {
+      "op": "another user's proposal",
+      "user": 2,
+      "started": 33.334,
+      "seconds": 0.281,
+      "outcome": "ok"
+    },
+    {
+      "op": "agent turn",
+      "user": 13,
+      "started": 8.53,
+      "seconds": 44.856,
+      "outcome": "200 model_unavailable"
+    },
+    {
+      "op": "agent turn",
+      "user": 12,
+      "started": 7.946,
+      "seconds": 52.649,
+      "outcome": "200 model_unavailable"
+    },
+    {
+      "op": "agent turn",
+      "user": 19,
+      "started": 5.536,
+      "seconds": 56.78,
+      "outcome": "200 model_unavailable"
+    },
+    {
+      "op": "agent turn",
+      "user": 14,
+      "started": 6.557,
+      "seconds": 56.79,
+      "outcome": "200 model_unavailable"
+    },
+    {
+      "op": "agent turn",
+      "user": 6,
+      "started": 3.741,
+      "seconds": 60.117,
+      "outcome": "429 assistant_busy"
+    },
+    {
+      "op": "agent turn",
+      "user": 18,
+      "started": 4.269,
+      "seconds": 60.115,
+      "outcome": "429 assistant_busy"
+    },
+    {
+      "op": "agent turn",
+      "user": 11,
+      "started": 9.656,
+      "seconds": 54.785,
+      "outcome": "200 model_unavailable"
+    },
+    {
+      "op": "agent turn",
+      "user": 9,
+      "started": 7.238,
+      "seconds": 58.193,
+      "outcome": "200 model_unavailable"
+    },
+    {
+      "op": "agent turn",
+      "user": 4,
+      "started": 7.241,
+      "seconds": 58.52,
+      "outcome": "200 model_unavailable"
+    },
+    {
+      "op": "agent turn",
+      "user": 10,
+      "started": 5.738,
+      "seconds": 62.462,
+      "outcome": "200 model_unavailable"
+    }
+  ]
+}
