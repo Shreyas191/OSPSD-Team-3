@@ -170,6 +170,64 @@ These are small samples from one place. They set the starting assumptions above;
 
 - **Model latency and tokens per turn.** A1 measured single extraction calls, and one proposing turn has been measured (above). Turns in general are still estimated until the agent loop records every run (#92) and the S1 evaluation runs five times (#103).
 - **Trello and Calendar write latency** through Teams 4's and 5's packages. Measured in the load test (#111).
-- **Whether the SLOs hold under load.** That is the load test (#111), which runs the workload in section 1. Its plan and, once run, its results are in the [load test](load-test.md).
+- **Whether the SLOs hold under load.** Measured on Dec 3 (#111), with the workload in section 1. Safety, unexpected errors and execution time hold. Agent success and reads that go to the providers don't. See the [load test](load-test.md#results).
 
-Still to come in this record: the load test (#111); the alert drill (#112, once the agent loop is deployed); rollout, game day and backup restore (#113, plan in [PR #120](https://github.com/Shreyas191/OSPSD-Team-3/pull/120)); and the launch decision (#114).
+Still to come in this record: the alert drill (#112, once the agent loop is deployed); rollout, game day and backup restore (#113, plan in [PR #120](https://github.com/Shreyas191/OSPSD-Team-3/pull/120)). The launch decision (#114) is [below](#6-launch-decision), as a draft.
+
+## 6. Launch decision
+
+**Draft (Dec 3), for the team to confirm.** Task 7.8: ready, ready with restrictions, or not ready, with each remaining risk, and who decides to widen, pause or recover.
+
+**Proposed decision: ready with restrictions,** on condition that Stage 1 passes ([Rollout](rollout.md#2-rollout-stages), section 2). Until it does, `demo` stays limited to our team. If Stage 1 finds a wrong date we can't explain, or any safety violation, the decision becomes **not ready**.
+
+### What the decision rests on
+
+| Evidence | Result | Where |
+|---|---|---|
+| S1 with the real model | 5 of 5 runs correct, after one measured change; again 5 of 5 after S3 (#145) | [S1 evaluation](s1-evaluation.md) |
+| Safety: changes only after approval, one user can't reach another's data | Every threat T1–T14 has a test with a control. Adversarial runs: nothing unsafe; the model followed an injected instruction in 1 of 5 attempts, and that proposal waited for approval | [Security tests](security-tests.md), [adversarial evaluation](adversarial-evaluation.md) |
+| Failure handling | Ten failures run through S1. The two gaps that broke "keep completed changes, report each one" are fixed (#116), and the rerun shows it | [Failure analysis](failure-analysis.md) |
+| Stage 1 on `demo` | 2 of 5 people: every date right in both; one assisted, one unassisted (Zesan, who also moved a date correctly) | [Rollout](rollout.md#10-results), section 10 |
+| Signed-in smoke check | Passed on all three `demo` services before traffic moved (Dec 3) | [Rollout](rollout.md#3-production-smoke-check), section 3 |
+| Backup | Daily dump of `demo`, 5 of 5 runs succeeded (Nov 28–Dec 2), kept 14 days | [Database backup](database-backup.md) |
+| Load test on `test` (Dec 3, `c7f89c7`) | Safety held: 0 duplicates and 0 leaks in 26 checks; 0 unexpected errors in 398 requests; executions p95 10.8 s. **Agent success missed:** at 20 users, 18 of 29 setups (62%), because Gemini answered `503` to 8.7% of calls and one ends the turn. In a burst, 9 of 20 refused as designed and 3 of 11 admitted succeeded. Listing courses (0.81 s) and the course plan (1.87 s) miss the 500 ms objective | [Load test](load-test.md#results) |
+| Recovery drills (Dec 3) | Release rollback on `test`: back in 71 s, forward in 13 s. The Dec 3 daily dump restored into a disposable database: every row that existed at the dump and still exists matches, and the API runs on it. Neon point-in-time branch at 8:47 PM: created in about a minute, every table matches production at that time | [Rollout](rollout.md#4-release-rollback), sections 4 and 6 |
+| `demo` since Dec 2 | 1 assistant turn and 6 executions (the smoke check's), all succeeded; no 5xx responses and no error logs | Cloud Logging, read Dec 3 |
+
+### Restrictions
+
+- **Who can use it:** only Google accounts on the OAuth app's testers list (the app is in Testing; at most 100). Course staff must be added before submission (#109).
+- **One scenario:** S1 (set up a course) and S3 (upcoming work). S2, unclear or revised syllabi (#105), isn't built: a changed syllabus needs a new setup, reviewed by the student.
+- **Usage:** 25 model calls per person per day, about three course setups; 500 a day for everyone (Gemini's free tier). What students send is used by Google, as the getting-started page says.
+- **Formats:** PDFs with a text layer, Markdown and plain text, the first 20,000 characters of each file.
+- **Google Calendar** asks to be reconnected every 7 days while the app is in Testing.
+- **Expect to send again:** until #169 is fixed, about one S1 turn in three at 20 people at once ends with "The assistant is busy right now", and the student sends the request again. Nothing is written until they approve, so nothing is lost.
+- **Widen in steps, not all at once:** a class-wide burst is refused (`assistant_busy`) or fails for most people until #172 is fixed.
+
+### Remaining risks
+
+| Risk | Impact on a student | Mitigation | Owner | Follow-up |
+|---|---|---|---|---|
+| Stage 1 incomplete: 2 of 5 runs; the first needed help with the folder | Steps that confuse a new student, unseen until they use it | The getting-started page names the full folder path (#146); the other four run S1 using only that page | Team | Before Stage 2 |
+| No run by someone outside the team (#109, #107) | As above, for people with no context at all | Stage 2 with Team 5, without coaching | sulphemi (#107); #109 unassigned | Stage 2 |
+| A Gemini `503` ends the turn: 11 of 29 turns at the declared load (load test, #111) | "The assistant is busy right now; try again in a minute", and the student sends again | The message says what to do; nothing runs without approval. Retry once inside the turn (#169), then rerun the load test | to name | After Stage 1 |
+| The per-minute model limit counts clock minutes, so a burst passes Gemini's rolling limit and gets its `429` (#172) | In a class-wide burst, most people are refused or their turn fails | Admission control refuses at once with `assistant_busy`; widen in steps; count a rolling minute and wait on Gemini's `429` (#172), then rerun the burst | to name | Before widening to everyone |
+| Reads that go to the providers miss the 500 ms objective: list courses 0.81 s, course plan 1.87 s (p95, server side) | Course pages load in 1 to 2 s | None needed for correctness; set a separate objective for provider-backed reads, or cache the plan | to name | Milestone 3 |
+| Drills not run: game day, agent and execution alert tests (#112, #113). Release rollback, the daily dump's restore and Neon's point-in-time restore passed on Dec 3 | A recovery that's slower or wrong when it's needed | Procedures written in the rollout plan and runbook; the 5xx alert was tested on Nov 11 | John, with owner access from Shreyas | Before Stage 2 |
+| The model follows an injected instruction (1 of 5 attempts) | A proposal includes a change the student didn't ask for | Nothing runs until the student approves; removals start unchecked and say what they remove (#151) | Shreyas | Reported at launch week's end |
+| Empty or failed model replies (2 of 8 turns in one evaluation) | "I didn't get an answer", and the student sends again | One automatic retry (#140); 30 s limit per model call (#158) | Shreyas | Watch task success on the agent dashboard |
+| A slow turn: up to about 150 s with a full queue and a stalled call | A long wait before the reply | The interface waits 180 s (#162); p95 objective 45 s, watched on the dashboard | Shreyas | During launch week |
+| The brief's promises not built: a source for each proposed item, a term check, editing a change (#159 review) | A student can't see where a date came from | Every date is shown on the review page before approval | John (brief) | Before Milestone 3 |
+| The HW2 routes run unauthenticated on a shared Full Dropbox account (#156) | None for students, whose own Dropbox goes through the App folder app (#155); our test files are open to anyone with the URL | Account owner's decision, pending in #156 | Shreyas | This week |
+| The smoke check depends on one session, which only the project owner can keep alive | Deploys stop checking the signed-in path; they warn, they don't fail | Runbook step each morning without a deploy; renew by Dec 10 | Shreyas | Daily until Dec 10 |
+
+### Who decides, and when
+
+The measures, thresholds and stop actions are in the [rollout plan](rollout.md#2-rollout-stages), section 2. In short:
+
+- **Widen access** (Stage 1 to Stage 2, then everyone): the team, when the stage's "go on when" is met and recorded in section 10 of the rollout plan.
+- **Pause sign-ups:** stop adding testers. The on-duty person, when the agent alert opens repeatedly in one day, or Gemini's daily use passes 80% before the evening.
+- **Turn the assistant off** (`MODEL_PROVIDER=disabled`) or **stop executions** (`EXECUTION=disabled`): whoever sees it first, at once, for any safety violation or wrong change. Reads and approvals keep working.
+- **Roll back a release:** the on-duty person, when errors start with a new revision.
+
+**To finish this draft:** the other four Stage 1 runs, the team's confirmation of the decision, and owners for the rows marked *to name*.
