@@ -2,7 +2,7 @@
 
 HW3 Milestone 2, Level 5 (#111). This page is the plan for the load test of real user journeys, and where its results go. The workload, environment and targets come from the [readiness record](readiness.md) (§1, the launch and its acceptance criteria; §2, capacity); this test replaces its **[assumed]** numbers with measured ones.
 
-**Status (Dec 1):** the workload script and the slowed calendar are written and tested locally, against the real API and agent apps (`tests/test_load_test.py`) and against services that fail, time out or refuse on purpose (`tests/test_load_test_failures.py`). **The run itself hasn't happened yet:** it needs the test environment set up as below, by someone with deploy rights.
+**Status (Dec 3):** run on `test` on Dec 3, 7:48–8:30 PM ET (Dec 4, 00:48–01:30 UTC), against release `c7f89c7`. Results are [below](#results). Our safety guarantees held in every phase; the agent's success rate didn't, because Gemini refused about 9% of its calls and one refusal ends a turn.
 
 ## What a virtual user does
 
@@ -111,14 +111,14 @@ Against the readiness record's [objectives](readiness.md#service-level-indicator
 
 | Measure | Objective | Steady | Burst | Slow |
 |---|---|---|---|---|
-| Ordinary API requests (list courses, view proposal, course plan), p95 | ≤ 500 ms | | | |
-| Full agent turn, p95 (queue wait reported beside it) | ≤ 45 s; every turn ends by 60 s | | | |
-| Execute an approved proposal, p95 | ≤ 30 s | | | |
-| Unexpected errors (`5xx` other than refusals, timeouts, transport errors) | < 1% | | | |
-| Deliberate rejections (`429`: `assistant_busy` and the model-call limits; `503 service_busy`) and the setups they stopped | reported | | | |
-| Turns that answered `200` but ended on a limit or failure (counted as failed turns) | reported | | | |
-| Duplicate records after a retry (checks made / skipped) | **0** | | | |
-| Proposals another user could see (checks made / skipped) | **0** | | | |
+| Ordinary API requests (list courses, view proposal, course plan), p95 | ≤ 500 ms | **Missed** for two of three: view proposal 0.52 s, list courses 1.06 s, course plan 1.90 s (server side: 0.34 s, 0.81 s, 1.87 s) | view 0.61 s, list 0.94 s, plan 1.69 s | list 1.35 s; plan 21.6 s (the delayed calendar, as designed) |
+| Full agent turn, p95 (queue wait reported beside it) | ≤ 45 s; every turn ends by 60 s | 33.2 s (18 turns); wait p95 14.6 s; max 35.5 s | 18.0 s (3 turns); wait p95 56.4 s | 18.9 s (5 turns); no wait |
+| Execute an approved proposal, p95 | ≤ 30 s | 10.8 s (18) | 9.6 s (3) | 47.1 s (5), expected; all finished |
+| Unexpected errors (`5xx` other than refusals, timeouts, transport errors) | < 1% | **0%** of 242 requests | **0%** of 101 | **0%** of 55 |
+| Deliberate rejections (`429`: `assistant_busy` and the model-call limits; `503 service_busy`) and the setups they stopped | reported | none | 9 `429 assistant_busy` (9 setups) | none |
+| Turns that answered `200` but ended on a limit or failure (counted as failed turns) | reported | **11 of 29** `model_unavailable` | **8 of 11 admitted** `model_unavailable` | 0 of 5 |
+| Duplicate records after a retry (checks made / skipped) | **0** | **0** (18 / 0) | **0** (3 / 0) | **0** (5 / 0) |
+| Proposals another user could see (checks made / skipped) | **0** | **0** (18 / 0) | **0** (3 / 0) | **0** (5 / 0) |
 
 In the slow phase, executions are expected to miss the 30 s objective (each event costs two delayed calls). What it checks is that they still finish, and that nothing else slows down: list courses, view proposal, and agent turns that don't touch the calendar.
 
@@ -132,4 +132,82 @@ In the slow phase, executions are expected to miss the 30 s objective (each even
 
 ## Results
 
-Not run yet.
+**Run Dec 3, 2026, 7:48–8:30 PM ET (Dec 4, 00:48–01:30 UTC), on `test`.**
+
+- **Release:** `c7f89c7`, the same image as the serving `rel-c7f89c7` revisions (`cloud-storage-service@sha256:beef8ace…`).
+- **Revisions:** tagged revisions serving no traffic: `loadtest` (API `cloud-storage-service-test-00180-ziy`, agent `course-agent-test-00089-vax`) and `loadslow` (`-00182-mil`, `-00091-laq`).
+- **Providers:** Team 4's Trello and Team 5's Google Calendar on `test`'s shared accounts, and our Dropbox.
+- **Model:** `gemini-3.5-flash-lite`, free tier.
+- **Client:** the script ran from one laptop in New York.
+- **Clean-up:** both templates were restored before each phase, and the tags were removed right after (the tagged URLs then answered `404`, and the normal `test` URL refused `X-Dev-User` with `401`).
+
+| Phase | Run | Users | Setups started | Proposed and done | All records found | Model calls |
+|---|---|---|---|---|---|---|
+| Pilot (steady) | `03db` | 2, 10 min | 2 | 2 | 2 | 10 |
+| Steady | `df23` | 20, 15 min | 29 | **18** | 18 | 122 |
+| Burst | `2c93` | 20 within 10 s | 20 | **3** | 3 | 30 |
+| Slow calendar | `dc53` | 5, 10 min | 5 | 5 | 5 | 25 |
+
+The four phases used 187 of the project's 500 model calls for the day. A setup that reached its proposal took **5 model calls** (pilot: 10 calls for 2 setups), inside the plan's estimate of 3 to 8. Per-operation tables and every sample for steady, burst and slow are in the [run records](https://github.com/Shreyas191/OSPSD-Team-3/tree/hw2/docs/evidence/load-test); the pilot's weren't saved (see 4 below).
+
+### What held
+
+- **Safety, in every phase.**
+  - Duplicate records after a retry: 0 of 26 checks.
+  - Proposals another user could see: 0 of 26 checks.
+  - No check was skipped.
+- **No unexpected errors.**
+  - 0 of 398 requests were a `5xx`, a timeout or a transport error.
+  - Every failure was a deliberate refusal or a turn that ended with an explanation.
+- **Executions:**
+  - p95 10.8 s (steady), against 30 s.
+  - With every calendar call delayed 5 s, p95 47.1 s, still finishing.
+  - Nothing that doesn't touch the calendar slowed down: agent turns p95 18.9 s, view proposal 0.51 s.
+- **Admission under a burst.**
+  - 9 of 20 first turns were refused at once with `429 assistant_busy`, as designed (the plan expected about 7).
+- **Clean-up:** every event, card and course folder was removed, with no failures.
+
+### What didn't
+
+**1. A Gemini `503` ends the whole turn (#169).**
+- Gemini answered `503 Service Unavailable` to **11 of 127 calls (8.7%)** in the steady phase.
+- A turn makes about 5 calls and stops at the first refusal. So 1 − 0.913⁵ ≈ 37% of turns should fail. We saw **11 of 29 (38%)**.
+- The student sees "The assistant is busy right now; try again in a minute". Sending again usually works, as in Stage 1's second run.
+- This is the largest gap against the launch criteria: S1 correctness was 18 of 29 (62%) at the declared load, against 95%.
+- Retrying a retryable model error once inside the turn (#169) would cut the turn failure rate to about 4% (1 − (1 − 0.087²)⁵), if the 503s are independent.
+
+**2. The per-minute model limit counts clock minutes, not a rolling minute.**
+- `usage.py` starts each window at the top of the minute (`_minute_start`), so 15 calls at 01:17:5x and 15 more at 01:18:0x all pass.
+- Gemini counts over a rolling minute. In the burst it answered **its own `429` to 5 calls** at 01:18, after our limiter had admitted 15 in 01:17 and 7 more in 01:18. Three more turns met a `503`.
+- So 8 of the 11 admitted turns failed, against the 3 that succeeded.
+- Fix: count the last 60 seconds rather than the clock minute. Also treat a Gemini `429` like our own: wait and ask again, instead of ending the turn.
+
+**3. Reads that go to the providers miss the 500 ms objective.**
+
+| Request | Steady p95, client | Steady p95, server (Cloud Run log) |
+|---|---|---|
+| View proposal (database only) | 0.52 s | 0.34 s |
+| List courses (reads Dropbox) | 1.06 s | 0.81 s |
+| Course plan (reads Dropbox, Trello and Google Calendar) | 1.90 s | 1.87 s |
+
+The network accounts for about 0.2 s of the client times. The rest is the provider round trips, so the objective needs to separate database reads from provider reads, or the course plan needs caching. The readiness record's 500 ms was an assumption; this replaces it.
+
+**4. The script itself.**
+- In the pilot, saving the results (`--out`) failed on the record IDs, a set, which JSON can't hold.
+- Because saving comes before clean-up, the pilot's two courses were left behind; they were removed by hand with the script's own clean-up.
+- Fixed by writing sets as sorted lists, with a test (`test_the_saved_results_list_each_setups_record_ids`).
+
+### What it changes
+
+- **Launch scope:**
+  - The safety guarantees and the declared load hold.
+  - The agent's success rate depends on Gemini's free tier, which refused about 9% of calls tonight.
+  - Until #169 retries once, the launch decision should state that about a third of S1 turns may need resending at the declared load. It should also state that a class-wide burst is refused or fails for most students and works for the first few.
+- **Capacity estimate:**
+  - 5 calls per completed setup (estimate 3 to 8).
+  - Gemini's real limit is a rolling minute: our 15 a minute admits bursts it refuses.
+- **Follow-ups:**
+  - retry once (#169);
+  - a rolling-minute limit, and waiting on Gemini's own `429` (new issue);
+  - an objective for provider-backed reads.
+  - Rerun the steady and burst phases after the first two.

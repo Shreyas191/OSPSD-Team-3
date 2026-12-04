@@ -1,0 +1,665 @@
+{
+  "run": "dc53",
+  "phase": "slow",
+  "users": 5,
+  "minutes": 10.0,
+  "summary": {
+    "operations": {
+      "upload syllabus": {
+        "count": 5,
+        "ok": 5,
+        "not ok": {},
+        "p50": 1.307,
+        "p95": 1.403,
+        "max": 1.419
+      },
+      "list courses": {
+        "count": 5,
+        "ok": 5,
+        "not ok": {},
+        "p50": 0.834,
+        "p95": 1.348,
+        "max": 1.435
+      },
+      "start conversation": {
+        "count": 5,
+        "ok": 5,
+        "not ok": {},
+        "p50": 0.516,
+        "p95": 0.6,
+        "max": 0.619
+      },
+      "agent turn": {
+        "count": 5,
+        "ok": 5,
+        "not ok": {},
+        "p50": 15.631,
+        "p95": 18.891,
+        "max": 19.45
+      },
+      "view proposal": {
+        "count": 5,
+        "ok": 5,
+        "not ok": {},
+        "p50": 0.475,
+        "p95": 0.508,
+        "max": 0.514
+      },
+      "approve": {
+        "count": 5,
+        "ok": 5,
+        "not ok": {},
+        "p50": 0.497,
+        "p95": 0.533,
+        "max": 0.538
+      },
+      "execute": {
+        "count": 5,
+        "ok": 5,
+        "not ok": {},
+        "p50": 38.255,
+        "p95": 47.113,
+        "max": 49.137
+      },
+      "course plan": {
+        "count": 10,
+        "ok": 10,
+        "not ok": {},
+        "p50": 16.252,
+        "p95": 21.644,
+        "max": 21.71
+      },
+      "execute again": {
+        "count": 5,
+        "ok": 5,
+        "not ok": {},
+        "p50": 0.612,
+        "p95": 0.65,
+        "max": 0.659
+      },
+      "another user's proposal": {
+        "count": 5,
+        "ok": 5,
+        "not ok": {},
+        "p50": 0.408,
+        "p95": 0.519,
+        "max": 0.534
+      }
+    },
+    "requests": {
+      "total": 55,
+      "unexpected errors": 0,
+      "unexpected error %": 0.0,
+      "timeouts": 0,
+      "deliberate rejections": {},
+      "turns that ended on a limit or failed": 0
+    },
+    "setups": {
+      "started": 5,
+      "proposed": 5,
+      "done": 5,
+      "all records found": 5,
+      "all records listed, some unreadable": 0,
+      "seconds p50": 89.7,
+      "stop reasons": {
+        "proposal_ready": 5
+      },
+      "stopped by": {}
+    },
+    "queue wait ms p95": 0,
+    "safety": {
+      "duplicate records on retry": 0,
+      "proposals another user could see": 0
+    },
+    "safety checks made": {
+      "duplicates": 5,
+      "duplicates skipped": {},
+      "duplicate record IDs": [],
+      "isolation": 5,
+      "isolation skipped": {}
+    },
+    "clean-up failures": []
+  },
+  "setups": [
+    {
+      "user": 4,
+      "course": "DS-GA 1003 Machine Learning Online dc53-040",
+      "case": "pacific",
+      "started": 30.081,
+      "seconds": 89.717,
+      "stop_reasons": [
+        "proposal_ready"
+      ],
+      "waited_ms": [
+        0
+      ],
+      "proposal_id": "a8f2a406-3753-4357-bf41-c625f996d1c4",
+      "final_status": "done",
+      "expected_records": 6,
+      "record_ids": [
+        "6b121545a0451aac2b60ce4d",
+        "6b121551c0c0312c829df7d6",
+        "6b12155dc880e8c80ad41d0e",
+        "77rdra3emtn4v3f7fkga5apij0",
+        "ld4jbpi1hhevg8hq9adrgkmtao",
+        "qherph708vm8n22k4o610os154"
+      ],
+      "unreadable_records": 0,
+      "duplicates_on_retry": 0,
+      "duplicate_ids": [],
+      "duplicate_check": "checked",
+      "seen_by_another_user": false,
+      "isolation_check": "checked",
+      "error": ""
+    },
+    {
+      "user": 0,
+      "course": "CS-GY 6083 Database Systems dc53-000",
+      "case": "explicit",
+      "started": 69.237,
+      "seconds": 113.232,
+      "stop_reasons": [
+        "proposal_ready"
+      ],
+      "waited_ms": [
+        0
+      ],
+      "proposal_id": "b2fd798f-9949-4977-8361-3df17d780263",
+      "final_status": "done",
+      "expected_records": 8,
+      "record_ids": [
+        "4aousord1h200srsqtekqq91u4",
+        "6b12156ecd57afeca8bf8408",
+        "6b12157ae5d6e9f7efe9eb37",
+        "6b121585869b5d2a16a1db86",
+        "6b121591424ffeb13a6df586",
+        "7g0iejnfd16b9lncbcgiihdt9k",
+        "aqkeas0k76ooil5ok3gncpknmg",
+        "b422so4lku2nt5sc0n54skv6jg"
+      ],
+      "unreadable_records": 0,
+      "duplicates_on_retry": 0,
+      "duplicate_ids": [],
+      "duplicate_check": "checked",
+      "seen_by_another_user": false,
+      "isolation_check": "checked",
+      "error": ""
+    },
+    {
+      "user": 3,
+      "course": "CS-GY 9223 Capstone dc53-030",
+      "case": "single",
+      "started": 380.937,
+      "seconds": 51.185,
+      "stop_reasons": [
+        "proposal_ready"
+      ],
+      "waited_ms": [
+        0
+      ],
+      "proposal_id": "7ff3662b-b616-4ceb-8647-3c8a292defd5",
+      "final_status": "done",
+      "expected_records": 2,
+      "record_ids": [
+        "3hmqcc0bd5po8nt0ta3mjvf8n0",
+        "6b1216aadd35a8c28cbb285b"
+      ],
+      "unreadable_records": 0,
+      "duplicates_on_retry": 0,
+      "duplicate_ids": [],
+      "duplicate_check": "checked",
+      "seen_by_another_user": false,
+      "isolation_check": "checked",
+      "error": ""
+    },
+    {
+      "user": 2,
+      "course": "MA-UY 2224 Data Analysis dc53-020",
+      "case": "table",
+      "started": 404.626,
+      "seconds": 92.214,
+      "stop_reasons": [
+        "proposal_ready"
+      ],
+      "waited_ms": [
+        0
+      ],
+      "proposal_id": "cebbf68e-c7cf-44d5-b685-d73cfeecd031",
+      "final_status": "done",
+      "expected_records": 6,
+      "record_ids": [
+        "09vgetul9s0j2p1u3r1aflv5t8",
+        "6b1216bd3be5754233a6da87",
+        "6b1216c95c56b6c24f78ad8e",
+        "6b1216d5598ab5841a5abed0",
+        "6o1mvbr1l0d9mqhq25se03limk",
+        "6pl0itvqnva48hp0g8m1h06e4o"
+      ],
+      "unreadable_records": 0,
+      "duplicates_on_retry": 0,
+      "duplicate_ids": [],
+      "duplicate_check": "checked",
+      "seen_by_another_user": false,
+      "isolation_check": "checked",
+      "error": ""
+    },
+    {
+      "user": 1,
+      "course": "CS-GY 6233 Operating Systems dc53-010",
+      "case": "weeks",
+      "started": 548.442,
+      "seconds": 85.855,
+      "stop_reasons": [
+        "proposal_ready"
+      ],
+      "waited_ms": [
+        0
+      ],
+      "proposal_id": "68bb2a30-9b1e-4c69-ab18-a3d5a980fd76",
+      "final_status": "done",
+      "expected_records": 6,
+      "record_ids": [
+        "4dn88o82agmtfnq08utiv7es1k",
+        "6b1217489276d94aca59ae25",
+        "6b121754c714379f15253d5f",
+        "6b121760613561bf65cd7a48",
+        "73s8lkk75ieia4i5qnujkm8jt8",
+        "qlcbd2koabajpaqvj0u49kg44c"
+      ],
+      "unreadable_records": 0,
+      "duplicates_on_retry": 0,
+      "duplicate_ids": [],
+      "duplicate_check": "checked",
+      "seen_by_another_user": false,
+      "isolation_check": "checked",
+      "error": ""
+    }
+  ],
+  "samples": [
+    {
+      "op": "upload syllabus",
+      "user": 4,
+      "started": 30.081,
+      "seconds": 1.283,
+      "outcome": "ok"
+    },
+    {
+      "op": "list courses",
+      "user": 4,
+      "started": 31.365,
+      "seconds": 0.779,
+      "outcome": "ok"
+    },
+    {
+      "op": "start conversation",
+      "user": 4,
+      "started": 32.144,
+      "seconds": 0.522,
+      "outcome": "ok"
+    },
+    {
+      "op": "agent turn",
+      "user": 4,
+      "started": 32.666,
+      "seconds": 14.405,
+      "outcome": "ok"
+    },
+    {
+      "op": "view proposal",
+      "user": 4,
+      "started": 47.071,
+      "seconds": 0.346,
+      "outcome": "ok"
+    },
+    {
+      "op": "approve",
+      "user": 4,
+      "started": 47.417,
+      "seconds": 0.497,
+      "outcome": "ok"
+    },
+    {
+      "op": "upload syllabus",
+      "user": 0,
+      "started": 69.237,
+      "seconds": 1.307,
+      "outcome": "ok"
+    },
+    {
+      "op": "list courses",
+      "user": 0,
+      "started": 70.544,
+      "seconds": 0.718,
+      "outcome": "ok"
+    },
+    {
+      "op": "start conversation",
+      "user": 0,
+      "started": 71.263,
+      "seconds": 0.444,
+      "outcome": "ok"
+    },
+    {
+      "op": "execute",
+      "user": 4,
+      "started": 47.914,
+      "seconds": 38.23,
+      "outcome": "ok"
+    },
+    {
+      "op": "agent turn",
+      "user": 0,
+      "started": 71.707,
+      "seconds": 16.653,
+      "outcome": "ok"
+    },
+    {
+      "op": "view proposal",
+      "user": 0,
+      "started": 88.36,
+      "seconds": 0.408,
+      "outcome": "ok"
+    },
+    {
+      "op": "approve",
+      "user": 0,
+      "started": 88.768,
+      "seconds": 0.371,
+      "outcome": "ok"
+    },
+    {
+      "op": "course plan",
+      "user": 4,
+      "started": 86.145,
+      "seconds": 16.349,
+      "outcome": "ok"
+    },
+    {
+      "op": "execute again",
+      "user": 4,
+      "started": 102.494,
+      "seconds": 0.614,
+      "outcome": "ok"
+    },
+    {
+      "op": "course plan",
+      "user": 4,
+      "started": 103.108,
+      "seconds": 16.156,
+      "outcome": "ok"
+    },
+    {
+      "op": "another user's proposal",
+      "user": 4,
+      "started": 119.264,
+      "seconds": 0.534,
+      "outcome": "ok"
+    },
+    {
+      "op": "execute",
+      "user": 0,
+      "started": 89.139,
+      "seconds": 49.137,
+      "outcome": "ok"
+    },
+    {
+      "op": "course plan",
+      "user": 0,
+      "started": 138.276,
+      "seconds": 21.563,
+      "outcome": "ok"
+    },
+    {
+      "op": "execute again",
+      "user": 0,
+      "started": 159.839,
+      "seconds": 0.612,
+      "outcome": "ok"
+    },
+    {
+      "op": "course plan",
+      "user": 0,
+      "started": 160.451,
+      "seconds": 21.71,
+      "outcome": "ok"
+    },
+    {
+      "op": "another user's proposal",
+      "user": 0,
+      "started": 182.161,
+      "seconds": 0.308,
+      "outcome": "ok"
+    },
+    {
+      "op": "upload syllabus",
+      "user": 3,
+      "started": 380.937,
+      "seconds": 1.419,
+      "outcome": "ok"
+    },
+    {
+      "op": "list courses",
+      "user": 3,
+      "started": 382.356,
+      "seconds": 1.435,
+      "outcome": "ok"
+    },
+    {
+      "op": "start conversation",
+      "user": 3,
+      "started": 383.791,
+      "seconds": 0.619,
+      "outcome": "ok"
+    },
+    {
+      "op": "agent turn",
+      "user": 3,
+      "started": 384.41,
+      "seconds": 19.45,
+      "outcome": "ok"
+    },
+    {
+      "op": "view proposal",
+      "user": 3,
+      "started": 403.86,
+      "seconds": 0.475,
+      "outcome": "ok"
+    },
+    {
+      "op": "approve",
+      "user": 3,
+      "started": 404.335,
+      "seconds": 0.428,
+      "outcome": "ok"
+    },
+    {
+      "op": "upload syllabus",
+      "user": 2,
+      "started": 404.626,
+      "seconds": 1.339,
+      "outcome": "ok"
+    },
+    {
+      "op": "list courses",
+      "user": 2,
+      "started": 405.965,
+      "seconds": 0.999,
+      "outcome": "ok"
+    },
+    {
+      "op": "start conversation",
+      "user": 2,
+      "started": 406.964,
+      "seconds": 0.516,
+      "outcome": "ok"
+    },
+    {
+      "op": "execute",
+      "user": 3,
+      "started": 404.763,
+      "seconds": 14.776,
+      "outcome": "ok"
+    },
+    {
+      "op": "agent turn",
+      "user": 2,
+      "started": 407.48,
+      "seconds": 15.631,
+      "outcome": "ok"
+    },
+    {
+      "op": "view proposal",
+      "user": 2,
+      "started": 423.111,
+      "seconds": 0.486,
+      "outcome": "ok"
+    },
+    {
+      "op": "approve",
+      "user": 2,
+      "started": 423.597,
+      "seconds": 0.538,
+      "outcome": "ok"
+    },
+    {
+      "op": "course plan",
+      "user": 3,
+      "started": 419.539,
+      "seconds": 5.827,
+      "outcome": "ok"
+    },
+    {
+      "op": "execute again",
+      "user": 3,
+      "started": 425.366,
+      "seconds": 0.562,
+      "outcome": "ok"
+    },
+    {
+      "op": "course plan",
+      "user": 3,
+      "started": 425.928,
+      "seconds": 5.735,
+      "outcome": "ok"
+    },
+    {
+      "op": "another user's proposal",
+      "user": 3,
+      "started": 431.663,
+      "seconds": 0.459,
+      "outcome": "ok"
+    },
+    {
+      "op": "execute",
+      "user": 2,
+      "started": 424.135,
+      "seconds": 39.015,
+      "outcome": "ok"
+    },
+    {
+      "op": "course plan",
+      "user": 2,
+      "started": 463.15,
+      "seconds": 16.236,
+      "outcome": "ok"
+    },
+    {
+      "op": "execute again",
+      "user": 2,
+      "started": 479.386,
+      "seconds": 0.659,
+      "outcome": "ok"
+    },
+    {
+      "op": "course plan",
+      "user": 2,
+      "started": 480.045,
+      "seconds": 16.386,
+      "outcome": "ok"
+    },
+    {
+      "op": "another user's proposal",
+      "user": 2,
+      "started": 496.432,
+      "seconds": 0.408,
+      "outcome": "ok"
+    },
+    {
+      "op": "upload syllabus",
+      "user": 1,
+      "started": 548.442,
+      "seconds": 1.12,
+      "outcome": "ok"
+    },
+    {
+      "op": "list courses",
+      "user": 1,
+      "started": 549.562,
+      "seconds": 0.834,
+      "outcome": "ok"
+    },
+    {
+      "op": "start conversation",
+      "user": 1,
+      "started": 550.396,
+      "seconds": 0.42,
+      "outcome": "ok"
+    },
+    {
+      "op": "agent turn",
+      "user": 1,
+      "started": 550.816,
+      "seconds": 10.843,
+      "outcome": "ok"
+    },
+    {
+      "op": "view proposal",
+      "user": 1,
+      "started": 561.659,
+      "seconds": 0.514,
+      "outcome": "ok"
+    },
+    {
+      "op": "approve",
+      "user": 1,
+      "started": 562.173,
+      "seconds": 0.511,
+      "outcome": "ok"
+    },
+    {
+      "op": "execute",
+      "user": 1,
+      "started": 562.685,
+      "seconds": 38.255,
+      "outcome": "ok"
+    },
+    {
+      "op": "course plan",
+      "user": 1,
+      "started": 600.94,
+      "seconds": 16.255,
+      "outcome": "ok"
+    },
+    {
+      "op": "execute again",
+      "user": 1,
+      "started": 617.195,
+      "seconds": 0.527,
+      "outcome": "ok"
+    },
+    {
+      "op": "course plan",
+      "user": 1,
+      "started": 617.721,
+      "seconds": 16.25,
+      "outcome": "ok"
+    },
+    {
+      "op": "another user's proposal",
+      "user": 1,
+      "started": 633.972,
+      "seconds": 0.325,
+      "outcome": "ok"
+    }
+  ]
+}

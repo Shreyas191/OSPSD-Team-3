@@ -8,6 +8,7 @@ This checks the harness (timing, the safety checks, clean-up), not the model.
 
 import argparse
 import asyncio
+import json
 import re
 import uuid
 from collections.abc import Iterator, Sequence
@@ -150,6 +151,30 @@ def test_steady_repeats_setups_at_the_pace_with_a_new_course_each_time(world: Wo
     assert summary["setups"]["all records found"] == summary["setups"]["started"]
     assert "clean-up failures" not in summary
     assert len(world.calendar._events) == summary["setups"]["started"]
+
+
+def test_the_saved_results_list_each_setups_record_ids(world: World, tmp_path: Path) -> None:
+    """``--out`` saves a run whose setups were read back, record IDs and all, as JSON."""
+    args = load_test.parse(["--api", "http://api", "--agent", "http://agent", "--phase", "burst", "--users", "2"])
+    args.burst_seconds = 0.2
+    out = tmp_path / "run.json"
+
+    def save(rec: load_test.Recorder, summary: dict[str, Any]) -> None:
+        load_test.save(str(out), args, "t1", rec, summary)
+
+    async def go() -> None:
+        async with (
+            httpx.AsyncClient(transport=httpx.ASGITransport(api_app), base_url="http://api") as api,
+            httpx.AsyncClient(transport=httpx.ASGITransport(agent_app.app), base_url="http://agent") as agent,
+        ):
+            await load_test.run(api, agent, world.upload, args, "t1", save)
+
+    asyncio.run(go())
+
+    saved = json.loads(out.read_text(encoding="utf-8"))
+    ids = [s["record_ids"] for s in saved["setups"]]
+    assert len(ids) == 2
+    assert all(isinstance(i, list) and len(i) == 2 and i == sorted(i) for i in ids)
 
 
 def test_a_bad_run_id_is_refused() -> None:
