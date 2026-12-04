@@ -137,7 +137,18 @@ Then run the smoke check against the service URL. Roll back the service whose er
 
 **What rollback can't undo:** the schema, configuration and secrets; and changes a faulty release already made in the database or in students' Dropbox, Trello or Calendar. Database changes can be restored within 6 hours (section 6); provider changes have to be found through the proposals' outcomes and removed with the student.
 
-**Drill (pending):** repeat the HW2 [rollback drill](rollback-drill.md) for the agent service: a deliberately broken agent release deployed with no traffic must fail its check, and a rollback must restore turns. It needs an account with deploy rights on the project and the agent loop deployed (#92).
+**Drill (Dec 3, on `test`):** the release `c7f89c7` was rolled back to the previous one, `9a417d2`, and forward again, with the commands above.
+- **Order:** interface, then agent, then API; forward in the opposite order.
+- **Rollback:** 71 s for all three.
+  - The interface and the API switched in about 4 s each.
+  - The agent took 62 s, because its old revision had scaled to zero and Cloud Run started an instance before moving traffic.
+- **Forward:** 13 s for all three.
+- **Checks:**
+  - Every service answered `/health` with `200` on the old release.
+  - The request log shows the old revisions serving (`course-web-test-00055-yud`, `course-agent-test-00083-suy`, `cloud-storage-service-test-00174-tor`), then the current ones again.
+  - No migration lies between the two releases.
+
+**Not yet drilled:** the HW2 [rollback drill](rollback-drill.md)'s other half for the agent, where a deliberately broken release deployed with no traffic must fail its check.
 
 ## 5. Game day (pending)
 
@@ -148,7 +159,7 @@ A planned failure on `test`, recovered by a teammate who didn't write the runboo
 - **The failure:** the model key is rejected on the agent service. It is a realistic failure (a revoked key, or the project's billing changing), it is recoverable without touching data, and it fires the agent alert, so the same exercise is the alert's test from firing to clearing. It is injected with the [agent alert drill](runbook.md#agent-alert-drill) steps, on a revision that serves the test service.
 - **What we record:** time to detect (alert email), time to diagnose (cause named), time to recover (turns succeed again), every place the runbook was unclear or wrong, and the fix for each.
 
-## 6. Backup restore (pending)
+## 6. Backup restore
 
 **What Neon keeps on our plan** (Neon docs, read Nov 27, 2026): the free plan can restore a branch to any point in its **last 6 hours**, up to 1 GB of changes; a project may have **10 branches**; computes suspend after **5 minutes** idle and can't be kept on.
 
@@ -169,7 +180,23 @@ Restoring a dump goes into a new Neon branch first, as in the drill below.
 4. Connect to `restore-drill` and compare the row counts with step 1. Note how long the restore took.
 5. Delete `restore-drill` and the `restore-drill_old_…` branch the restore leaves behind (the plan allows 10 branches).
 
-It needs access to the team's Neon project (Shreyas owns it).
+It needs access to the team's Neon project (Shreyas owns it). **Still pending.**
+
+**The daily dump, restored (Dec 3):** the drill for damage noticed after 6 hours.
+- **The dump:** `demo/2026-12-03T090215Z.dump` (04:02 ET, 35 KB), made by `pg_dump` 18.7 from PostgreSQL 18.7.
+- **The restore:** into a disposable PostgreSQL 17.10 database on a laptop, reachable only from that machine. `pg_restore` 17 reads the dump (archive format 1.16). The restore took under a second (`--exit-on-error`, no errors) and brought back 13 tables.
+- **User data, against `demo` at the dump time** (read-only queries):
+  - Every row that existed then and still exists is in the restore: users, conversations, messages, proposals, approvals, change outcomes, external records.
+  - Proposals and messages are field-for-field identical.
+  - The only rows in the restore but not in `demo` are ones deleted since:
+    - 3 sessions that ended;
+    - the 3 provider connections replaced when the account reconnected through the new Dropbox app (#155);
+    - one sign-in attempt and one connection attempt, both already used.
+- **Service health:** the API service (release `c7f89c7`) started on the restored database with nothing to migrate (schema `0005`, the current one), and `/health/database` answered `200`.
+- **Not checked:**
+  - Provider tokens were not decrypted: that needs `token-encryption-key-demo`, which stayed in Secret Manager.
+  - Pointing a deployed service at a restored database (`database-url-<env>`) was not rehearsed.
+- **Clean-up:** the dump and the database were deleted afterwards.
 
 ## 7. Data loss and recovery time
 
@@ -178,10 +205,10 @@ How much work a failure can lose, and how long until students can use the produc
 | Failure | Data lost | Back in service within | Basis |
 |---|---|---|---|
 | Bad release, caught by the smoke check | none | 0: it never gets traffic | the pipeline's gate (HW2 [rollback drill](rollback-drill.md), evidence 1) |
-| Bad release that reached users | none in our database; changes it made are kept, and those in students' accounts need finding | **5 minutes** from deciding to roll back: the traffic switch took 4 s, then the smoke check | measured in HW2 for the traffic switch; the rest is assumed |
+| Bad release that reached users | none in our database; changes it made are kept, and those in students' accounts need finding | **5 minutes** from deciding to roll back: the traffic switch took 4 s, then the smoke check | measured in HW2. Dec 3 on `test`: 71 s for all three services, 62 s of it the agent's cold start (section 4) |
 | Assistant misbehaving | none | **5 minutes**: one setting, one new revision | assumed; the game day measures a similar change |
-| Database damaged (a bad migration, a bug that overwrites rows), **noticed within 6 hours** | none: restore to just before the damage | **1 hour**: find the time, restore, check | assumed until the restore drill (section 6) |
-| The same, **noticed later** | everything since the last daily backup, up to **24 hours** | **2 hours** to restore from the dump | assumed until the daily dump exists and one is restored |
+| Database damaged (a bad migration, a bug that overwrites rows), **noticed within 6 hours** | none: restore to just before the damage | **1 hour**: find the time, restore, check | assumed until the Neon restore drill (section 6) |
+| The same, **noticed later** | everything since the last daily backup, up to **24 hours** | **2 hours** to restore from the dump | restoring and checking the Dec 3 dump took under a second, plus about 15 minutes of checks (section 6). Moving the service to the restored database is not rehearsed, so the 2 hours stays an estimate |
 | Neon or Gemini down | none; turns and executions in progress stop with a fixed message (failure analysis) | when the provider is back | not in our control |
 
 **What a database loss costs students:** their courses, conversations, proposals and outcomes live in our database. The events, cards and documents we made live in their own accounts, so those survive. But a lost `external_records` row means we no longer know a record was ours, and later changes to it are refused as "not created by Course Autopilot". The student can still edit or delete it themselves.
@@ -246,9 +273,10 @@ The queries use a read-only database role (section 9). Each run also writes one 
 
 | Drill | Date | Result | Findings and fixes |
 |---|---|---|---|
-| Agent release rollback | pending | | |
+| Release rollback, all three services | Dec 3, `test` | **Passed.** Back 71 s, forward 13 s; old revisions served `/health` with `200` | The agent's old revision starts cold (62 s). Broken-release half not drilled (section 4) |
 | Game day (model key rejected) | pending | | |
-| Neon restore into a throwaway branch | pending | | |
+| Neon restore into a throwaway branch | pending | | Needs the Neon console |
+| Daily dump restored into a disposable database | Dec 3 | **Passed.** Restored in under a second; every row that existed at the dump and still exists matches; the API runs on it | Token decryption and moving a service to it not rehearsed (section 6) |
 | Stage 1: our team on `demo` | Dec 1–3 (in progress) | **2 of 5 people.** Shreyas: every date correct, but with help. Zesan: every date correct, no help. See below | Getting-started page (#146); Trello set up beforehand; #169, #170 |
 | Stage 2: sister team on `demo` | pending | | |
 
