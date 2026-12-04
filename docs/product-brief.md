@@ -1,111 +1,105 @@
-# Course Autopilot
+# Course Autopilot: turn course documents into a plan
 
-**Product brief — working-backwards draft**  
-**Launch window:** December 2–6, 2026  
-**Team:** OSPSD Team 3, Document Storage vertical  
-**Status:** Draft for team review. **Course Autopilot** is the product name currently used by Shreyas and John in the repository. The announcement below describes the intended launch, not a claim that every launch criterion has already passed.
+**Press release and frequently asked questions (FAQ) · December 2, 2026**
 
-### Course Autopilot helps students turn course documents into a plan they control
+Course Autopilot turns supported course documents into a plan students review before the app changes their Dropbox, Google Calendar, or Trello accounts.
 
-**New York, December 2, 2026** — Students often have to collect due dates and assignment details from syllabi and course documents, then enter them again into calendars and task trackers. When several classes become busy at once, that re-entry takes time. Some students also prefer entering work themselves because the process helps them remember it.
+## Problem
 
-Course Autopilot is a student-focused assistant for setting up coursework across existing tools. A student connects their own Dropbox, Google Calendar, and Trello, then asks the assistant to prepare a plan from course documents already stored in Dropbox. The assistant proposes source-linked coursework tasks, calendar deadlines, and a course reference document. The student can inspect, edit, remove, or reject proposals before anything is written. Unclear dates are brought back to the student for clarification instead of being guessed.
+Students copy due dates and assignment details from syllabi into calendars and task trackers. Several classes can have work due at the same time. Some students value entering work themselves because the routine helps them remember it.
 
-The first release is designed for coursework with explicit, documentable deadlines. It is not a general-purpose planner, does not promise to solve procrastination, and does not automatically rearrange a student’s personal calendar. Effort estimates and project-breakpoint suggestions are optional planning aids, not guarantees.
+Course Autopilot prepares a course plan from documents in a student’s Dropbox. The student reviews and approves each proposed change before the app writes to Dropbox, Google Calendar, or Trello. The product organizes explicit coursework details. It does not manage personal commitments or promise to reduce procrastination.
 
-During launch week, Team 3 will invite students from other teams to try course setup and upcoming-work review. The team will measure whether users can finish without coaching, whether proposed dates match their sources, how often students approve or edit proposals, and whether any change is made without approval. The goal is to reduce repetitive entry while preserving the student’s control over their own planning routine.
+## User
 
-## Customer questions
+Course Autopilot targets students who want coursework beside their existing planning habits and will review proposed changes. They may use calendars, lists, synced notes, or course materials directly. The interviews do not show that every student wants automation.
 
-### Who is this for?
+## Evidence
 
-University students taking several courses whose assignments and deadlines are spread across syllabi and course documents. It may help students who already use calendars, notes, or to-do lists but find copying course details into them tedious. It is not aimed at students who want an automatic system to make every scheduling decision for them.
+Three exploratory conversations showed different needs. Interview 1 described overlapping deadlines and said automation “depends on how much control I have over it.” Interview 2 already entered almost every assignment in a calendar and said, “Having to make the calendar assignments is part of what helps me remember it.” Interview 3 used a synced notepad and described course materials as “bad format or just being unclear about details.” That student said their workaround had been fine.
 
-### What does it do?
+The [discovery notes](discovery-notes.md) separate student statements, observations, and assumptions. Three conversations cannot establish broad demand or show that Course Autopilot outperforms existing tools.
 
-For a course, the assistant reads supported documents already in the student’s Dropbox course folder, identifies coursework and explicit dates, and prepares a proposal. The proposal can include Trello tasks, Google Calendar deadlines, and a Dropbox course reference document with useful source links. The student reviews the exact changes and chooses what to approve.
+## Key scenarios
 
-### What if the syllabus is unclear or two documents disagree?
+### S1 — Set up a course from a syllabus
 
-The assistant should point to the relevant source and ask the student what to do. It must not invent a date, silently overwrite an existing entry, or write a change before approval. The student remains responsible for confirming what the instructor intended.
+1. The student signs in and connects Dropbox, Google Calendar, and Trello. The student selects a Trello list and stores a supported syllabus in the Dropbox course folder.
+2. The student asks Course Autopilot to set up the course. The assistant lists and reads Portable Document Format (PDF), Markdown, and plain-text files. It asks when a date or time is unclear.
+3. The assistant shows a proposal: a list of proposed changes. It includes a calendar event and Trello card for each graded item, plus a Dropbox `course plan.md`. The application programming interface (API) stores the proposal without writing to student accounts.
+4. The student reviews the proposal and approves or rejects it. The interface executes approved changes and shows each result. A proposal alone cannot execute changes.
 
-### Does it add everything automatically?
+This flow uses Dropbox, Trello, and Google Calendar. It does not promise a source link for every item.
 
-No. The assistant can prepare a set of changes, but the student reviews and approves the exact proposal. If the student removes items, the remaining changes are presented as a new proposal for review. The system records outcomes for each approved change and does not silently retry an uncertain provider write.
+### S3 — Review upcoming coursework
 
-### What documents and planning information does it use?
+1. The signed-in student asks about upcoming coursework for one course.
+2. The assistant reads that student’s saved plan. The plan contains events, cards, and documents created through proposals.
+3. The assistant answers in the conversation. The product does not promise a dedicated dashboard, a fixed summary format, or coverage beyond the saved plan.
 
-The current implementation reads documents already in the student’s Dropbox course folder. The repository documents text PDFs and plain text as the first supported formats; a document-upload route is not part of the current interface PR. The first version reads coursework imported into the product and does not claim to know every personal commitment or calendar conflict.
+Student usefulness ratings remain uncollected.
 
-### What does it not promise?
+### Security — Keep each student’s coursework private
 
-It does not interpret vague or flexible deadlines, guarantee effort estimates, prevent procrastination, or replace a student’s existing calendar or notes app. A revised-syllabus comparison and automatic time blocking are not launch promises unless the team verifies that the shipped build supports them.
+1. A signed-in student tries to open another student’s course or plan, fetch or approve their proposal, or read their conversation.
+2. The service hides records that belong to another student. Course and proposal requests return `not_found`; the service hides the conversation too. It denies unauthorized approval and execution without changing provider records.
+3. The student can access their own documents, plan, conversation, and pending proposal. Their changes execute only after approval.
 
-### How can I trust it with my accounts?
+The [security tests](security-tests.md) cover both denial and own-account access.
 
-Each student connects their own Dropbox, Google Calendar, and Trello accounts. The API service scopes records to that signed-in student. The model can read course information and propose changes, but only the API service can approve and execute them after the student’s confirmation. Provider credentials are kept out of the model context.
+## Scope
 
-## Evidence from discovery
+### Must
 
-The three student conversations show different planning habits and different views on automation. See the individual notes: [Interview 1: Calendar and syllabi](interviews.md#interview-1-calendar-and-syllabi), [Interview 2: Calendar, project breakpoints, and follow-through](interviews.md#interview-2-calendar-project-breakpoints-and-follow-through), and [Interview 3: Synced notes and unclear course materials](interviews.md#interview-3-synced-notes-and-unclear-course-materials). The small sample suggests related coursework-planning friction beyond one person’s experience, but does not establish how common it is or that students generally want automation.
+- Set up one course from supported documents in the student’s Dropbox. Propose calendar events, Trello cards, and a Dropbox course plan.
+- Ask when an unclear or missing date or time prevents a valid event proposal. Do not guess.
+- Show the exact proposed changes. Require approval before writing to student accounts. Scope reads, proposals, and approvals to the signed-in student.
 
-## Engineer questions
+### Should
 
-### What is the system and how does it use the three verticals?
+- Measure during launch whether students can review proposals and outcomes without coaching.
+- Let students ask about saved course plans in conversation. The assistant responds with free text; the product has no dedicated review interface.
 
-The browser interface calls Team 3’s stateless API and agent services. The agent reads course documents and the current course plan through API tools, then proposes changes. The API validates ownership and proposal content, stores state in Neon, and performs approved provider operations through the shared contracts: Team 3’s Dropbox implementation, Team 4’s Trello implementation, and Team 5’s Google Calendar implementation. The interface does not call providers directly.
+### Won’t
 
-An approval is bound to the hash of the exact proposal the student saw. Execution verifies the approval, writes changes, reads them back where supported, and records each result as completed, failed, or uncertain. A delegated agent token permits reading and proposing; approval, execution, and resolving uncertain writes require the student’s session.
+- **Unverified syllabus revisions:** Scenario 2 (S2) evaluation covered a moved midterm, a new quiz, and a canceled quiz. The product does not promise safe handling beyond those cases.
+- **Automatic writes or scheduling decisions:** students expressed different preferences about automation, so the product requires approval before writes.
+- **Guessed dates:** the assistant does not guess flexible, missing, or conflicting deadlines. It asks the student when a date is unclear.
+- **Personal planning promises:** the product does not manage every commitment, provide motivation support, or guarantee workload estimates. It sees only imported coursework.
+- **Unsupported files:** the product reads PDF, Markdown, and plain-text files with a readable text layer. It may not read other formats or scanned documents.
 
-### What are the launch scenarios and their outcomes?
+### Later
 
-The measures below are proposed launch-week outcomes. Report counts and denominators alongside percentages because the launch sample will be small. The readiness record sets the system-level targets; this table makes them observable for the product scenarios.
+- **Source links:** proposals do not promise a source link for every task or event.
+- **Term checks:** the product does not promise to detect outdated or unstated course terms.
+- **Proposal editing:** students can review, reject, and remove proposed entries. They cannot edit proposal fields in the current flow.
 
-| Scenario | Intended customer outcome | Launch-week measures and guardrails |
+## Success metrics
+
+For launch week, report each count with its denominator. Treat the thresholds as proposed targets and report results after measurement.
+
+| Scenario | Launch-week outcome to measure | Rules that must never break |
 |---|---|---|
-| **1. Set up a course** | A student turns a supported syllabus into a source-linked proposal and, after review, a course plan across their task tracker, calendar, and Dropbox. | **Accuracy:** at least 95% of explicit dates match a hand-labeled source set. **Completion:** record starts, proposals shown, proposals approved, executions completed, and setups finished without team help. **Approval share:** report proposals approved as-is, approved after editing/removing items, and rejected ÷ all proposals shown; treat this as a learning metric, not a target to maximize. **Safety:** zero provider changes without approval for the exact proposal hash; zero cross-user access; zero duplicate writes after retries. The readiness record also targets agent-turn p95 ≤45 seconds, execution p95 ≤30 seconds, unexpected errors <1%, and 99% availability over the launch window. |
-| **2. Resolve an unclear or changed deadline** | A student sees what information is missing or changed, supplies clarification, and reviews any resulting update before it is written. | In the scripted ambiguous-date cases, target **zero guessed dates** and **zero unapproved overwrites**. During launch, record how many unclear items are flagged, how many students resolve them, and whether the final approved date matches the source or the student’s clarification. Revised-syllabus comparison is not yet evidenced as a complete shipped flow; test it as exploratory feedback unless the team verifies it before launch. |
-| **3. Review upcoming coursework** | A student asks what imported coursework is coming up and receives a concise summary grounded in their saved course plan. | Record scenario attempts, whether the summary matches the student’s imported plan, and the student’s usefulness rating. Proposed initial target: at least **4/5 average usefulness** among users who complete the scenario. Guardrails: no invented dates or assignments, no claim to account for commitments outside imported coursework, and any effort estimate is visibly labeled as an estimate and can be ignored or corrected. If effort estimates or breakpoint suggestions are not present in the launch build, report them as deferred rather than implying they shipped. |
+| **S1** | Count setups started, proposals shown, approvals, executions, and setups completed without coaching. Compare dates with a set labeled by hand; proposed target: ≥95% correct. Assumption test A1’s 48/48 is test evidence, not a launch result. | No guessed dates, unapproved writes, access across student accounts, duplicate writes after retries, or changes to unrelated records. |
+| **S3** | Count review attempts and check replies against the saved plan. Collect student usefulness ratings during launch. | No invented work or dates, claims about commitments outside the saved plan, or unauthorized access or writes. |
+| **Security** | Verify that the service denies unauthorized access and allows access to the student’s own data. | No exposure of another student’s course, proposal, or conversation. No unauthorized changes to student accounts. Own data stays accessible. |
 
-### What evidence exists today, and what remains open?
+## Assumptions and risks
 
-- The A1 assumption test in merged PR [#118](https://github.com/Shreyas191/OSPSD-Team-3/pull/118) scored **48/48 explicit dates correct** across three runs of five course examples, with zero guessed dates. It also found weaknesses: some vague-course items were not surfaced well, missing times were not consistently queried, and two deliverables with the same date were combined.
-- Open PR [#139](https://github.com/Shreyas191/OSPSD-Team-3/pull/139) reports that the end-to-end S1 evaluation moved from 0/5 to 5/5 on its five labeled syllabus cases after prompt/tool guidance changes. It remains an open PR in the reviewed snapshot, so treat that result as evaluation evidence awaiting merge, not as a released guarantee. Open PR [#140](https://github.com/Shreyas191/OSPSD-Team-3/pull/140) adds a bounded retry for empty model replies.
-- Core proposal execution, the agent loop, Google sign-in, per-user provider connections, and launch-readiness planning have merged. The interface’s conversation/proposal flow is in open PR [#131](https://github.com/Shreyas191/OSPSD-Team-3/pull/131). The security and adversarial evaluation suites are in open PRs [#134](https://github.com/Shreyas191/OSPSD-Team-3/pull/134) and [#138](https://github.com/Shreyas191/OSPSD-Team-3/pull/138). Launch readiness therefore depends on merging, deploying, and verifying these pieces plus the remaining drills and load test.
-- The readiness record expects a staged rollout: Team 3 on Nov 30, two Team 5 users on Dec 1, then class and course staff Dec 2–6. Its proposed capacity promise is 20 simultaneous users. These dates and capacity are plans, not proof that the drills have passed.
+Ranked by damage if false:
 
-### What should be measured across the whole launch?
+1. **Deadline extraction and proposal execution.** A wrong date or unintended change can cause missed work. A1 scored 48/48 explicit dates without guesses, but it merged same-date deliverables and missed vague items and missing times. It tested five courses from one school using extraction alone. The separate S1 evaluation passed 5/5 labeled cases after prompt changes. Neither test measures student outcomes.
+2. **Account isolation and approval controls.** A failure could expose coursework or allow unauthorized changes. The two-user security suite tests other-user courses, proposals, conversations, approvals, and own-data access. Keep these checks as release guardrails.
+3. **Student support for review.** All three participants in assumption test A2 favored review or control before writes. The sample cannot predict broad demand. Track how often students remove proposed items during launch; see [assumption tests](assumption-tests.md).
+4. **Student understanding of responses.** A1 found vague items and missing times that could produce incomplete proposals. The product does not provide source links for every item or promise term detection.
 
-Use the existing agent-run and proposal-execution telemetry to report task completion and stop reasons, full-turn latency, errors, and completed/failed/uncertain changes. For each scenario, also collect user-reported usefulness and whether the student needed coaching. Keep denominator counts, model version, and scenario version with the report. File each actionable issue from a user session and record whether it was fixed, deferred, or rejected before Milestone 3.
+## Open questions / FAQ
 
-Safety is a release gate, not an average: no writes without approval, no cross-user data access, and no duplicate external changes after recovery. If an execution outcome is uncertain, the system must show that uncertainty and have the student reconcile it; it must not describe the change as completed without evidence.
-
-### Which work is out of scope for this launch?
-
-- Automatically guessing flexible, negotiable, missing, or conflicting deadlines.
-- Automatically writing or updating provider records without the student’s approval.
-- Reading personal commitments outside coursework imported into the product or automatically rearranging a student’s full calendar.
-- Promising accurate workload estimates, motivation support, or a complete study plan.
-- Treating automatic revised-syllabus comparison, effort estimates, or project breakpoints as shipped until the team verifies them in the release.
-
-## Proposed owners
-
-These names and responsibilities are inferred from the team roster and the HW3 work visible in GitHub. They are proposed working owners, not a claim that GitHub currently assigns every item to them; the team should confirm them in its tracker.
-
-| Work area | Proposed owner | Basis in repository work |
+| Question | Current answer | Owner and date |
 |---|---|---|
-| Customer evidence, scenario validation, and user-facing flow | **Ashik John** | Authored the A1 assumption-test work (#118), launch-readiness record (#117), and interface slices (#121–#131). |
-| Agent/API behavior, provider integrations, approval policy, and security/evaluation evidence | **Shreyas Kaldate** | Authored the proposal/execution and agent/authentication/provider-connection work (#116, #124–#127), plus the open S1, security, and adversarial evaluation PRs (#132, #134, #138–#140). |
-| Product brief and course-document/storage workflow | **Zesan Rahman** | Team 3 owns the Document Storage vertical; Zesan’s earlier repository work includes the storage Create operations (issue #10). The student interviews and product direction were supplied for this brief. |
+| Which file types and course-document layouts will the first version support, and how will unsupported files be explained? | Text PDFs, Markdown, and plain text are supported; each read is capped at 20,000 characters. Upload screens list supported types. | John — 12/4/2026 |
+| Which issue-tracker, calendar, and cloud-storage operations are available in the pinned shared contracts, including updating or removing previously approved entries? | After approval, the course workflow can create, update, and remove its own calendar events and Trello cards, and create or replace a Markdown course plan in Dropbox. | Shreyas — 12/4/2026 |
+| Do students want to review proposed changes before the product writes them to their accounts? | Yes. In A2, all three students favored review or control; keep mandatory review with per-item deselection before writes. | Jing Qian — 12/4/2026 |
+| How should the product handle a revised syllabus that changes or cancels existing coursework? | Compare it with the Course Autopilot plan: update changed graded items, add new ones, remove clearly canceled ones, and preserve unrelated records. Show the exact changes for approval before writing them. | Zesan Rahman — 12/4/2026 |
 
-**Before submission:** use Course Autopilot consistently in the product brief and release; link the interview notes and A1 results; confirm the owners in the tracker; and revise the scenario promises to match the release that actually passes the launch gates.
-
-## Source links
-
-- [HW3 assignment](https://docs.google.com/document/d/195B0232aaSJxUMrisQPz5tAJHFj4yEOWiC5v1kMdov0)
-- [Current OSPSD Product Brief draft](https://docs.google.com/document/d/1heYeUlBKlj4XcD5Qa5Yf4nnoRf5bSN8NBAvyBSf9LVc/edit)
-- [Interview notes](interviews.md)
-- [Team 3 repository](https://github.com/Shreyas191/OSPSD-Team-3)
-- [Launch readiness record](https://github.com/Shreyas191/OSPSD-Team-3/blob/hw2/docs/readiness.md)
-- [Assumption test results](https://github.com/Shreyas191/OSPSD-Team-3/blob/hw2/docs/assumption-tests.md)
-- [Current S1 interface PR](https://github.com/Shreyas191/OSPSD-Team-3/pull/131)
+**References:** [discovery notes](discovery-notes.md) · [assumption tests](assumption-tests.md) · [tracker board](https://github.com/users/Shreyas191/projects/2)
