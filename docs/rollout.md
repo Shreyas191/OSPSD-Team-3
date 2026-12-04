@@ -180,7 +180,17 @@ Restoring a dump goes into a new Neon branch first, as in the drill below.
 4. Connect to `restore-drill` and compare the row counts with step 1. Note how long the restore took.
 5. Delete `restore-drill` and the `restore-drill_old_…` branch the restore leaves behind (the plan allows 10 branches).
 
-It needs access to the team's Neon project (Shreyas owns it). **Still pending.**
+It needs access to the team's Neon project (Shreyas owns it).
+
+**Run Dec 3, 8:47 PM EST (T = Dec 4, 01:47:00 UTC): passed.**
+- **The branch:** a new branch `restore-drill`, created from the production branch (the `demo` database's compute, `ep-bitter-star-bbuv8g47`) as it was at `T`, with the console's point-in-time option. That is the same result as steps 2–3 in one step, without the `_old` branch. Creating it took **about a minute**.
+- **The comparison:** read-only queries against both branches, with neither connection string shown:
+  - Schema `0005` on both.
+  - For every table (users, sessions, conversations, messages, proposals, approvals, change outcomes, external records, provider connections), the rows up to `T` are the same rows, with nothing missing or extra.
+  - The branch holds nothing from after `T`.
+  - Proposals are identical field by field.
+  - The comparison took 2.7 s.
+- **Clean-up:** the branch was deleted right after.
 
 **The daily dump, restored (Dec 3):** the drill for damage noticed after 6 hours.
 - **The dump:** `demo/2026-12-03T090215Z.dump` (04:02 ET, 35 KB), made by `pg_dump` 18.7 from PostgreSQL 18.7.
@@ -207,7 +217,7 @@ How much work a failure can lose, and how long until students can use the produc
 | Bad release, caught by the smoke check | none | 0: it never gets traffic | the pipeline's gate (HW2 [rollback drill](rollback-drill.md), evidence 1) |
 | Bad release that reached users | none in our database; changes it made are kept, and those in students' accounts need finding | **5 minutes** from deciding to roll back: the traffic switch took 4 s, then the smoke check | measured in HW2. Dec 3 on `test`: 71 s for all three services, 62 s of it the agent's cold start (section 4) |
 | Assistant misbehaving | none | **5 minutes**: one setting, one new revision | assumed; the game day measures a similar change |
-| Database damaged (a bad migration, a bug that overwrites rows), **noticed within 6 hours** | none: restore to just before the damage | **1 hour**: find the time, restore, check | assumed until the Neon restore drill (section 6) |
+| Database damaged (a bad migration, a bug that overwrites rows), **noticed within 6 hours** | none: restore to just before the damage | **1 hour**: find the time, restore, check | the restore took about a minute and the check 2.7 s on Dec 3 (section 6). Finding the time and switching the service are not rehearsed, so the hour stays an estimate |
 | The same, **noticed later** | everything since the last daily backup, up to **24 hours** | **2 hours** to restore from the dump | restoring and checking the Dec 3 dump took under a second, plus about 15 minutes of checks (section 6). Moving the service to the restored database is not rehearsed, so the 2 hours stays an estimate |
 | Neon or Gemini down | none; turns and executions in progress stop with a fixed message (failure analysis) | when the provider is back | not in our control |
 
@@ -275,7 +285,7 @@ The queries use a read-only database role (section 9). Each run also writes one 
 |---|---|---|---|
 | Release rollback, all three services | Dec 3, `test` | **Passed.** Back 71 s, forward 13 s; old revisions served `/health` with `200` | The agent's old revision starts cold (62 s). Broken-release half not drilled (section 4) |
 | Game day (model key rejected) | pending | | |
-| Neon restore into a throwaway branch | pending | | Needs the Neon console |
+| Neon restore into a throwaway branch | Dec 3 | **Passed.** Branch at `T` created in about a minute; every table matches production at `T`, nothing missing, nothing after `T` | Branch deleted after. Pointing a service at a restored branch not rehearsed |
 | Daily dump restored into a disposable database | Dec 3 | **Passed.** Restored in under a second; every row that existed at the dump and still exists matches; the API runs on it | Token decryption and moving a service to it not rehearsed (section 6) |
 | Stage 1: our team on `demo` | Dec 1–3 (in progress) | **2 of 5 people.** Shreyas: every date correct, but with help. Zesan: every date correct, no help. See below | Getting-started page (#146); Trello set up beforehand; #169, #170 |
 | Stage 2: sister team on `demo` | pending | | |
