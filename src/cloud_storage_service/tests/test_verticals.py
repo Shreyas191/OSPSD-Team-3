@@ -7,7 +7,7 @@ real credentials. Every test starts with none of the settings involved.
 from pathlib import Path
 
 import pytest
-from calendar_contract import CalendarError
+from calendar_contract import CalendarError, CreateEvent, ReplaceEvent
 from calendar_contract import ErrorCode as CalendarErrorCode
 from fastapi import FastAPI, Request
 from issue_tracker_contract import IssueProvider, ServiceError
@@ -24,6 +24,7 @@ from cloud_storage_service.fake_verticals import (
     FailingIssueTracker,
     InMemoryCalendar,
     InMemoryIssueTracker,
+    SlowCalendar,
 )
 from cloud_storage_service.verticals import build_calendar, build_issue_tracker
 
@@ -36,6 +37,7 @@ SETTINGS = [
     "ISSUE_TRACKER_IMPL",
     "CALENDAR_IMPL",
     "CALENDAR_TOKEN_FILE",
+    "CALENDAR_DELAY_SECONDS",
     "K_SERVICE",
     *TRELLO,
 ]
@@ -224,3 +226,63 @@ def test_routes_get_the_implementations_built_at_startup() -> None:
     assert get_issue_tracker(request) is app.state.issue_tracker
     assert get_calendar(request) is app.state.calendar
     assert get_document_storage(request) is app.state.document_storage
+
+
+def test_slow_is_team5_with_a_delay_before_every_call(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """``slow`` wraps Team 5's calendar, waiting ``CALENDAR_DELAY_SECONDS`` before each call."""
+    token_file = tmp_path / "token.json"
+    token_file.write_text("{}")
+    monkeypatch.setenv("CALENDAR_IMPL", "slow")
+    monkeypatch.setenv("CALENDAR_TOKEN_FILE", str(token_file))
+    monkeypatch.setenv("CALENDAR_DELAY_SECONDS", "2.5")
+
+    calendar = build_calendar()
+
+    assert isinstance(calendar, SlowCalendar)
+    assert type(calendar._inner).__module__.startswith("team5_calendar")
+    assert calendar._delay == 2.5
+
+
+def test_a_slow_calendar_waits_then_answers_as_the_one_it_wraps() -> None:
+    """Every call waits first, then returns what the wrapped calendar returns."""
+    waits: list[float] = []
+    inner = InMemoryCalendar()
+    calendar = SlowCalendar(inner, 3.0, sleep=waits.append)
+
+    event = calendar.create(
+        CreateEvent(title="Midterm", start="2026-12-03T15:00:00Z", end="2026-12-03T16:00:00Z"),
+    )
+    assert calendar.get(event.id) == event
+    calendar.replace(event.id, ReplaceEvent(title="Midterm 2", start=event.start, end=event.end))
+    calendar.delete(event.id)
+
+    assert waits == [3.0, 3.0, 3.0, 3.0]
+    with pytest.raises(CalendarError):
+        inner.get(event.id)
+
+
+@pytest.mark.parametrize("delay", ["-1", "61", "soon"])
+def test_a_bad_delay_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    delay: str,
+) -> None:
+    """The delay must be 0 to 60 seconds; anything else stops startup."""
+    token_file = tmp_path / "token.json"
+    token_file.write_text("{}")
+    monkeypatch.setenv("CALENDAR_IMPL", "slow")
+    monkeypatch.setenv("CALENDAR_TOKEN_FILE", str(token_file))
+    monkeypatch.setenv("CALENDAR_DELAY_SECONDS", delay)
+    with pytest.raises(ConfigurationError, match="CALENDAR_DELAY_SECONDS"):
+        build_calendar()
+
+
+def test_slow_is_refused_on_the_demo_service(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A slowed calendar can never be switched on where users see the service."""
+    monkeypatch.setenv("K_SERVICE", "cloud-storage-service-demo")
+    monkeypatch.setenv("CALENDAR_IMPL", "slow")
+    with pytest.raises(ConfigurationError, match="slow is never allowed"):
+        build_calendar()

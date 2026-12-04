@@ -8,6 +8,7 @@ nothing at all.
 import asyncio
 import json
 from collections.abc import Callable, Iterator
+from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 import httpx
@@ -15,6 +16,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from course_agent_service import app as agent_app
+from course_agent_service import tools
 from course_agent_service.api_client import ApiClient
 from course_agent_service.conversation import from_stored, to_stored
 from course_agent_service.loop import (
@@ -191,6 +193,190 @@ def test_read_tools_call_one_api_route_as_the_caller(
     assert api.requests[0].headers["x-dev-user"] == "alice"
 
 
+WINDOW = {"start_date": "2026-11-29", "end_date": "2026-12-01", "time_zone": ZONE}
+
+
+@pytest.fixture
+def summary_clock(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Freeze the clock at 10 a.m. local on the first day of the window."""
+    monkeypatch.setattr(tools, "_utc_now", lambda: datetime.fromisoformat("2026-11-29T15:00:00Z"))
+
+
+def test_course_plan_window_filters_and_sorts_live_deadlines(
+    api: FakeApi,
+    summary_clock: None,
+) -> None:
+    """Use local dates and the current instant, counting only dated, available events."""
+    ends = {
+        "Final project": "2026-12-02T04:59:59Z",  # Dec 1 in New York.
+        "Next lab": "2026-12-02T05:00:00Z",  # Dec 2.
+        "Worksheet": "2026-11-29T15:00:00Z",  # Exactly now.
+        "Past quiz": "2026-11-29T14:59:59Z",  # Today, but already past.
+        "No offset": "2026-12-01T17:00:00",
+        "Invalid date": "unknown",
+        "Missing date": None,
+    }
+    items = [
+        {"kind": "event", "id": title, "title": title, "end": end, "available": True}
+        for title, end in ends.items()
+    ]
+    items += [
+        {"kind": "issue", "id": "card", "title": "Final project", "available": True},
+        {"kind": "document", "id": "doc", "title": "course plan.md", "available": True},
+        {"kind": "event", "id": "missing", "title": "", "available": False},
+    ]
+    plan = {"course": COURSE, "items": items}
+    api.routes["GET", f"/courses/{COURSE}/plan"] = (200, plan)
+
+    result = toolbox(api).run(call("get_course_plan", course=COURSE, **WINDOW))
+
+    assert result.outcome == "ok"
+    assert json.loads(result.text) == {
+        "today": "2026-11-29",
+        "time_zone": ZONE,
+        "courses": [
+            {
+                "course": COURSE,
+                "deadlines": [
+                    {
+                        "title": "Worksheet",
+                        "due": "2026-11-29T10:00:00-05:00",
+                        "suggested_start": None,
+                    },
+                    {
+                        "title": "Final project",
+                        "due": "2026-12-01T23:59:59-05:00",
+                        "suggested_start": "2026-11-30",
+                    },
+                ],
+                "unavailable_events": 4,
+            },
+        ],
+        "clusters": [],
+    }
+    assert api.paths() == [f"GET /courses/{COURSE}/plan"]
+    assert json.loads(toolbox(api).run(call("get_course_plan", course=COURSE)).text) == plan
+    later = toolbox(api).run(
+        call("get_course_plan", course=COURSE, **{**WINDOW, "start_date": "2026-11-30"}),
+    )
+    assert [item["title"] for item in json.loads(later.text)["courses"][0]["deadlines"]] == [
+        "Final project",
+    ]
+
+
+def test_course_plan_window_can_be_empty(api: FakeApi, summary_clock: None) -> None:
+    """An empty plan returns an empty list and no unavailable deadlines."""
+    result = toolbox(api).run(call("get_course_plan", course=COURSE, **WINDOW))
+    assert result.outcome == "ok"
+    assert json.loads(result.text)["courses"] == [
+        {"course": COURSE, "deadlines": [], "unavailable_events": 0},
+    ]
+
+
+def test_course_plan_clusters_span_courses(api: FakeApi, summary_clock: None) -> None:
+    """Three actual events on adjacent local dates trigger one cross-course cluster."""
+    other = "CS-GY 6233"
+    api.routes["GET", "/courses"] = (
+        200,
+        [
+            {"course": COURSE, "events": 2},
+            {"course": other, "events": 2},
+            {"course": "Empty course", "events": 0},
+        ],
+    )
+    for course, dates in [
+        (COURSE, ["2026-11-30T03:00Z", "2026-12-01T03:00Z"]),
+        (other, ["2026-12-01T04:00Z", "2026-12-01T18:00Z"]),
+    ]:
+        api.routes["GET", f"/courses/{course}/plan"] = (
+            200,
+            {
+                "course": course,
+                "items": [
+                    {"kind": "event", "title": f"Work {i}", "end": end, "available": True}
+                    for i, end in enumerate(dates)
+                ],
+            },
+        )
+
+    result = toolbox(api).run(call("get_course_plan", **WINDOW))
+
+    assert result.outcome == "ok"
+    body = json.loads(result.text)
+    assert [group["course"] for group in body["courses"]] == [COURSE, other]
+    assert body["clusters"] == [
+        {"start_date": "2026-11-29", "end_date": "2026-11-30", "deadlines": 3},
+    ]
+    assert api.paths() == [
+        "GET /courses",
+        f"GET /courses/{COURSE}/plan",
+        f"GET /courses/{other}/plan",
+    ]
+
+
+@pytest.mark.parametrize("counts", [(1, 3), (2, 2, 2)])
+def test_course_plan_clusters_do_not_share_deadlines(
+    api: FakeApi,
+    summary_clock: None,
+    counts: tuple[int, ...],
+) -> None:
+    """Keep each deadline in at most one cluster without hiding later deadlines."""
+    items = [
+        {
+            "kind": "event",
+            "title": f"Work {day}-{i}",
+            "end": f"2026-12-{day:02}T18:00:00Z",
+            "available": True,
+        }
+        for day, count in enumerate(counts, start=7)
+        for i in range(count)
+    ]
+    api.routes["GET", f"/courses/{COURSE}/plan"] = (200, {"course": COURSE, "items": items})
+    result = toolbox(api).run(
+        call("get_course_plan", course=COURSE, **{**WINDOW, "end_date": "2026-12-09"}),
+    )
+
+    assert result.outcome == "ok"
+    plan = json.loads(result.text)
+    assert plan["clusters"] == [
+        {"start_date": "2026-12-07", "end_date": "2026-12-08", "deadlines": 4},
+    ]
+    assert [item["title"] for item in plan["courses"][0]["deadlines"]] == [
+        item["title"] for item in items
+    ]
+
+
+def test_course_plan_of_all_courses_can_be_empty(api: FakeApi, summary_clock: None) -> None:
+    """There are no plan calls when no course has events."""
+    api.routes["GET", "/courses"] = (200, [{"course": COURSE, "events": 0}])
+    result = toolbox(api).run(call("get_course_plan", **WINDOW))
+    assert json.loads(result.text)["courses"] == []
+    assert json.loads(result.text)["clusters"] == []
+    assert api.paths() == ["GET /courses"]
+
+
+@pytest.mark.parametrize(
+    "window",
+    [
+        {"start_date": "2026-11-29"},
+        {**WINDOW, "end_date": "2026-11-28"},
+        {**WINDOW, "time_zone": "Not/AZone"},
+        {**WINDOW, "start_date": "2026-11-31"},
+    ],
+)
+def test_invalid_course_plan_window_makes_no_api_call(api: FakeApi, window: dict[str, str]) -> None:
+    """The whole local window must parse before the agent calls the API."""
+    result = toolbox(api).run(call("get_course_plan", course=COURSE, **window))
+    assert result.outcome == "invalid_arguments"
+    assert api.paths() == []
+
+
+def test_full_course_plan_requires_a_course(api: FakeApi) -> None:
+    """An omitted course only selects all courses in summary mode."""
+    assert toolbox(api).run(call("get_course_plan")).outcome == "invalid_arguments"
+    assert api.paths() == []
+
+
 def test_read_document_marks_the_text_as_content(api: FakeApi) -> None:
     """Read document marks the text as content."""
     result = toolbox(api).run(call("read_document", course=COURSE, name="syllabus.pdf"))
@@ -360,6 +546,30 @@ def turn(api: FakeApi, *replies: ModelReply | ModelError, **kwargs: Any) -> Any:
         **kwargs,
     )
     return result, model
+
+
+def test_s3_summary_then_requested_card_proposal(api: FakeApi, summary_clock: None) -> None:
+    """A scripted summary only reads, then a separate request saves a pending card."""
+    result, _ = turn(
+        api,
+        calls(call("get_course_plan", course=COURSE, **WINDOW)),
+        say("Here are the suggested start dates."),
+        text="Summarize my upcoming work and suggest starts.",
+    )
+    assert result.stop_reason == "replied"
+    assert result.proposal is None
+    assert api.paths() == [f"GET /courses/{COURSE}/plan"]
+
+    card = {"op": "create_issue", "title": "Start early: Final project, Nov 30"}
+    saved, _ = turn(
+        api,
+        calls(call("propose_changes", course=COURSE, changes=[card])),
+        history=result.messages,
+        text="Save the suggested start as a card.",
+    )
+    assert saved.proposal["status"] == "pending"
+    assert saved.proposal["changes"] == [{"course": COURSE, **card}]
+    assert api.paths() == [f"GET /courses/{COURSE}/plan", "POST /proposals"]
 
 
 def test_s1_from_a_request_to_a_stored_proposal(api: FakeApi) -> None:

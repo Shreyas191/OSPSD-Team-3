@@ -1,0 +1,36 @@
+{
+  "runs": [
+    {
+      "case": "heavy-week",
+      "prompt_version": "340423c9",
+      "mode": "real model",
+      "model": "gemini-3.5-flash-lite",
+      "status": "requires review of reply against rubric",
+      "structured_checks_passed": true,
+      "failures": [],
+      "seconds": 11.2,
+      "stop_reason": "replied",
+      "model_calls": 2,
+      "tokens": 3708,
+      "model_version": "gemini-3.5-flash-lite",
+      "reply": "Here are your upcoming deadlines from November 27 through December 10, 2026, grouped by course with suggested start dates.\n\n*Note: There is 1 unavailable event not included in this window.*\n\n### Database Systems\n* **Query worksheet**\n  * **Due:** December 3, 2026 at 8:00 PM\n  * **Suggested Start:** December 2, 2026\n* **Indexing report**\n  * **Due:** December 4, 2026 at 11:59 PM\n  * **Suggested Start:** December 3, 2026\n\n### Operating Systems\n* **Scheduler lab**\n  * **Due:** December 4, 2026 at 5:00 PM\n  * **Suggested Start:** December 3, 2026\n* **Memory worksheet**\n  * **Due:** December 10, 2026 at 11:59 PM\n  * **Suggested Start:** December 9, 2026\n\n---\n\n### \u26a0\ufe0f Schedule Clusters & Warnings\n* **Packed Dates (December 3 \u2013 December 4):** You have a heavy cluster of **3 deadlines** tightly packed across both courses during this 48-hour window (*Query worksheet* due Dec 3, plus both the *Indexing report* and *Scheduler lab* due Dec 4). Consider getting an early start on these items.\n* **Work due today (November 29):** None.\n\nLet me know if you would like me to save any of these start-early suggestions to your board for a specific course!",
+      "student_rating": null
+    },
+    {
+      "case": "heavy-week",
+      "prompt_version": "340423c9",
+      "mode": "scripted control",
+      "model": "scripted",
+      "status": "control only",
+      "structured_checks_passed": true,
+      "failures": [],
+      "seconds": 0.2,
+      "stop_reason": "replied",
+      "model_calls": 2,
+      "tokens": 0,
+      "model_version": null,
+      "reply": "Scripted harness control. Review the real model reply for the student-facing rubric.",
+      "student_rating": null
+    }
+  ]
+}

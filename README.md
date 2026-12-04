@@ -21,9 +21,24 @@ The project emphasizes a strict separation of concerns, dependency injection, an
 | sk12898 | Shreyas Kaldate|
 | vhw2009 | Victor Wang    |
 
+## Course Autopilot (HW3 Milestone 2)
+
+**Course Autopilot** turns a student's syllabus into a plan they approve: an event in their Google Calendar for each deadline, a card on their Trello list for each assignment, and a course plan document in their Dropbox. An assistant reads the course's documents and proposes every change; nothing is added until the student reviews and approves it.
+
+- **Try it:** <https://course-web-demo-423718180353.us-central1.run.app>. Start with the [getting-started page](https://course-web-demo-423718180353.us-central1.run.app/getting-started). Sign-in works only for Google accounts on our testers list, while the Google app is in Testing.
+- **Report a problem:** the link in every page's footer opens a GitHub issue.
+- **How it's built:** an interface (`course_web`), an agent service (`course_agent_service`) and the API service (`cloud_storage_service`, below), with Neon Postgres; Gemini as the model; each student's own Dropbox, Trello (Team 4's package) and Google Calendar (Team 5's package). [`DESIGN.md`](DESIGN.md), Milestone 2 chapter, traces it end to end.
+- **Evidence:**
+  - the [S1](docs/s1-evaluation.md) and [S3](docs/s3-evaluation.md) evaluations with the real model, and the [adversarial evaluation](docs/adversarial-evaluation.md);
+  - the [security tests](docs/security-tests.md), T1–T14, with two users;
+  - the [launch-readiness record](docs/readiness.md), [rollout plan](docs/rollout.md), [failure analysis](docs/failure-analysis.md), [load test plan](docs/load-test.md) and [runbook](docs/runbook.md);
+  - the [assumption tests](docs/assumption-tests.md).
+- **Tracker:** [Team 3 HW3 product](https://github.com/users/Shreyas191/projects/2).
+- **Code:** each service's README: [`course_web`](src/course_web/README.md), [`course_agent_service`](src/course_agent_service/README.md), [`cloud_storage_service`](src/cloud_storage_service/README.md), [`course_autopilot_store`](src/course_autopilot_store/README.md). Their entry points are `web_main.py`, `agent_main.py` and `main.py`.
+
 ## Start here
 
-The repository delivers one thing: an HTTP service for storing files in Dropbox.
+The sections below are the HW2 storage service, which Course Autopilot's API service grew from and still serves: an HTTP service for storing files in Dropbox.
 
 - **Run it:** `uv run python main.py`, then open <http://127.0.0.1:8000/docs> (after the setup below).
 - **Follow a request through the code:**
@@ -71,7 +86,47 @@ $ curl -s "$B/files/metadata?path=/ospsd-tutorial/Docs/missing.txt"
 | test | <https://cloud-storage-service-test-gyesjhieva-uc.a.run.app> (Swagger UI at `/docs`) | every push to `hw2` |
 | demo | <https://cloud-storage-service-demo-gyesjhieva-uc.a.run.app> | every push to `hw2`, after the same release passed its smoke check on test |
 
-Both run on Google Cloud Run in project `ospsd-team3`, created with OpenTofu from [`infra/`](infra/). Each environment uses its own Dropbox app. The services don't authenticate callers, so treat anything stored there as public. Owner: Shreyas Kaldate. Teardown: Dec 18, 2026 ([`docs/teardown.md`](docs/teardown.md)).
+Both run on Google Cloud Run in project `ospsd-team3`, created with OpenTofu from [`infra/`](infra/). Both use the same Dropbox app and account, so they share their files ([#156](https://github.com/Shreyas191/OSPSD-Team-3/issues/156)). The services don't authenticate callers, so treat anything stored there as public. Owner: Shreyas Kaldate. Teardown: Dec 18, 2026 ([`docs/teardown.md`](docs/teardown.md)).
+
+## Using the package from another project
+
+To call Dropbox in-process instead of over HTTP, install `dropbox_client_impl` and use `DropboxDocumentStorage`, which implements the shared `cloud_storage_api.DocumentStorage` contract (tag `0.3.1`). Pin tag `v0.3.0`, the first release that includes it (`v0.2.0` predates it).
+
+Install the three packages explicitly and pass `--no-sources`. Our `pyproject.toml` files point some dependencies at uv sources, and one of those sources is local to this repository, so the install fails without the flag.
+
+```bash
+uv pip install --no-sources \
+  "cloud-storage-api @ git+https://github.com/Dayana20/ospsd26-cloud-storage@0.3.1#subdirectory=src/cloud_storage_api" \
+  "cloud-storage-client-api @ git+https://github.com/Shreyas191/OSPSD-Team-3@v0.3.0#subdirectory=src/cloud_storage_client_api" \
+  "dropbox-client-impl @ git+https://github.com/Shreyas191/OSPSD-Team-3@v0.3.0#subdirectory=src/dropbox_client_impl"
+```
+
+The packages declare Python 3.12 or newer, but CI and the deployed service run 3.14, so only 3.14 is tested.
+
+Use your own Dropbox app and account; we don't share ours. Create the app as in [`src/dropbox_client_impl/README.md`](src/dropbox_client_impl/README.md#1-create--configure-the-dropbox-app-once-per-team). Then set `DROPBOX_APP_KEY`, `DROPBOX_APP_SECRET` and `DROPBOX_REDIRECT_URI` in the environment or in a `.env` file in the working directory, and authorize once:
+
+```bash
+python -m dropbox_client_impl login   # saves a refresh token to .dropbox_token.json (keep it out of git)
+python -m dropbox_client_impl check   # prints the connected account
+```
+
+In a deployment, set `DROPBOX_REFRESH_TOKEN` instead of shipping the token file.
+
+```python
+from cloud_storage_api import NotFoundError
+from dropbox_client_impl import DropboxDocumentStorage
+
+storage = DropboxDocumentStorage()  # raises DropboxAuthError, naming the missing variables, if not configured
+storage.check_health()
+storage.create("/my-folder/notes.txt", b"hello")
+print([f.name for f in storage.list_files("/my-folder")])
+try:
+    storage.get_metadata("/my-folder/missing.txt")
+except NotFoundError:
+    ...
+```
+
+Errors are the contract's `cloud_storage_api` exceptions (`NotFoundError`, `ConflictError`, `InvalidRequestError` and the rest). Paths are absolute, start with `/` and never name the root. With an App folder app, `/` is that app folder.
 
 ## Architectural Philosophy
 
@@ -85,7 +140,7 @@ This project is built on the principle of "programming integrated over time." Th
 
 The project is a `uv` workspace containing three packages:
 
-1.  **`cloud_storage_client_api`**: Defines the abstract `Client` and `File` base classes (ABCs). This is the contract for what a cloud storage client can do: upload, replace, create folders, copy, download, get metadata, list, search, rename, move, delete, and check health. It is still a local package; the vertical's shared Python package (`cloud_storage_api`, contract tag `0.3.1`) isn't pinned yet (see [the HW2 design](docs/design-hw2.md#what-changed-during-implementation-and-why)).
+1.  **`cloud_storage_client_api`**: Defines the abstract `Client` and `File` base classes (ABCs). This is the contract for what a cloud storage client can do: upload, replace, create folders, copy, download, get metadata, list, search, rename, move, delete, and check health. The HTTP service still uses it. The vertical's shared Python package (`cloud_storage_api`, contract tag `0.3.1`) is pinned in `dropbox_client_impl`, which implements it as `DropboxDocumentStorage` (see [Using the package from another project](#using-the-package-from-another-project)).
 2.  **`dropbox_client_impl`**: Provides the `DropboxClient` class, a concrete implementation that uses the Dropbox Python SDK to perform the actions defined in the `Client` abstraction.
 
 3.  **`cloud_storage_service`**: A FastAPI app that exposes the `Client` operations over HTTP. Routes depend only on the abstract `Client`. See [`src/cloud_storage_service/README.md`](src/cloud_storage_service/README.md) for the endpoint contracts.

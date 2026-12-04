@@ -61,6 +61,7 @@ check /health
 check /health/provider
 check /health/database
 uv run --no-project --with httpx python scripts/consumer_workflow.py "${candidate}"
+scripts/smoke_signed_in.sh "${env}" "${project}" --api "${candidate}"
 
 echo "== Smoke check passed; sending all traffic to ${tag}"
 gcloud run services update-traffic "${service}" \

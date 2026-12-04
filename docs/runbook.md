@@ -68,7 +68,7 @@ Our side already bounds the rate: at most 2 instances × 10 requests in flight, 
 
 **Seen in:** the Errors panel shows `provider_error` on create, replace and copy, while metadata, list, download, move and delete still succeed. The log lines are `provider_failure: true`, and the Dropbox span returns an error.
 
-Check the storage used by that environment's Dropbox account. Free space by deleting what the service's own tests may have left behind (folders named `/conformance-…`, `/workflow-…`, `/slo-run-…`) in that environment's app folder; never delete other files without asking their owner.
+Check the storage used by that environment's Dropbox account. Free space by deleting what the service's own tests may have left behind (folders named `/conformance-…`, `/workflow-…`, `/slo-run-…`, `/ospsd-it-…`, `/ospsd-tutorial`); never delete other files without asking their owner. Test and demo share one Dropbox account ([#156](https://github.com/Shreyas191/OSPSD-Team-3/issues/156)), so a full account fails writes on both, and whatever you delete is gone for both.
 
 **Recovery can't undo:** the failed uploads were not stored. Callers have to send them again.
 
@@ -92,6 +92,8 @@ gcloud run services update-traffic "$SERVICE" --region="$REGION" --to-tags=rotat
 ```
 
 Then disable the old version (`gcloud secrets versions disable <n> --secret=dropbox-refresh-token-demo`).
+
+**Repeat for `test`** (the same steps with `-test` names) whenever the cause isn't specific to demo's token. Both environments use the same Dropbox app and account ([#156](https://github.com/Shreyas191/OSPSD-Team-3/issues/156)), so if the app's secret changed, put the new secret in `dropbox-app-secret-test` as well as `dropbox-app-secret-demo` and give both a new refresh token; if access was revoked for the whole app, or the token leaked, do both too. Only a demo token revoked on its own leaves test working.
 
 **Recovery can't undo:** requests that failed while the token was rejected did nothing, so callers send them again. If the token was rejected because it leaked, rotating it stops further use but can't undo what was read or changed with it.
 
@@ -187,6 +189,29 @@ To find stuck proposals (read-only):
 ```sql
 SELECT id, created_at, decided_at, heartbeat_at FROM proposals WHERE status = 'executing';
 ```
+
+## Keeping the signed-in smoke check working
+
+Each deploy checks `demo` as the smoke user ([Rollout](rollout.md#3-production-smoke-check), section 3). When the user's session or Calendar connection lapses, the check **warns and skips** instead of failing, so a deploy log full of warnings means it stopped testing anything. Look for `warning:` after `== Signed-in smoke check`.
+
+**Each morning with no deploy since yesterday:** one call keeps the session alive (24 hours idle ends it). It needs read access to `smoke-session-demo`, which today means the project owner. The token goes from Secret Manager straight into curl's header input, never onto the command line or the screen:
+
+```bash
+export CLOUDSDK_CONFIG=$HOME/.config/gcloud-ospsd
+gcloud secrets versions access latest --secret=smoke-session-demo --project=ospsd-team3 \
+  | sed 's/^/Authorization: Bearer /' \
+  | curl -s -o /dev/null -w 'GET /auth/me -> %{http_code}\n' -H @- \
+      https://cloud-storage-service-demo-gyesjhieva-uc.a.run.app/auth/me
+```
+
+`200`: alive for another 24 hours. `401`: it lapsed; sign in again as below.
+
+**After 7 days, or after a `401`:**
+
+1. In a private window, sign in on `demo` as the smoke user. If Google Calendar shows **Needs reconnecting** on Connections, reconnect it.
+2. Copy the new session from the developer tools' **Network** tab: reload, open the page's request, and take the value after `ca_session=` in the `Cookie` header. Not the Application tab's cookie list, which can be stale; and not `ca_csrf`, which looks the same.
+3. Add it as a new version with the hidden-prompt command in `infra/smoke.tf`, then close the window **without signing out**.
+4. Run the call above (expect `200`), then destroy the old version: `gcloud secrets versions destroy <old version> --secret=smoke-session-demo --project=ospsd-team3`.
 
 ## Alert test record
 

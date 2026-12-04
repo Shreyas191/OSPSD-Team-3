@@ -23,7 +23,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Any
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import quote, urlencode, urlsplit
 
 import httpx
 from fastapi import Depends, FastAPI, Form, Request, Response
@@ -227,18 +227,42 @@ def _delete_cookie(request: Request, response: Response, name: str) -> None:
     )
 
 
+NEW_ISSUE_URL = "https://github.com/Shreyas191/OSPSD-Team-3/issues/new"
+
+
+def _support_url(release: str) -> str:
+    """Return the link that opens a prefilled, public support issue (docs/rollout.md, section 9).
+
+    Nothing about the person or the page they are on goes into the link. It prefills text
+    rather than naming an issue template: GitHub reads templates from the default branch only,
+    and applies a label from a link only for people who may label issues.
+    """
+    body = (
+        "**This issue is public.** Please leave out anything personal: email addresses, "
+        "grades, syllabus text, and screenshots of a calendar or board.\n\n"
+        "**What were you trying to do?**\n\n\n"
+        "**What happened, and what did the page say?**\n\n\n"
+        "**When was it (with your time zone)?**\n\n\n"
+        f"Release: {release}\n"
+    )
+    query = urlencode({"title": "Support: ", "body": body}, quote_via=quote)
+    return f"{NEW_ISSUE_URL}?{query}"
+
+
 def render(
     request: Request,
     template: str,
     context: dict[str, Any] | None = None,
     status_code: int = 200,
 ) -> HTMLResponse:
-    """Render a page with the values every page needs: the release and a CSRF value."""
+    """Render a page with what every page needs: the release, the support link, a CSRF value."""
     csrf = request.cookies.get(CSRF_COOKIE) or secrets.token_urlsafe(32)
+    release = _release()[:7]
+    values = {"release": release, "support_url": _support_url(release), "csrf_token": csrf}
     response = templates.TemplateResponse(
         request,
         template,
-        {"release": _release()[:7], "csrf_token": csrf, **(context or {})},
+        {**values, **(context or {})},
         status_code=status_code,
     )
     if CSRF_COOKIE not in request.cookies:

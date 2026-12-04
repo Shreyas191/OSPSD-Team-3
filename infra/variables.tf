@@ -103,9 +103,9 @@ variable "vertical_implementations" {
   validation {
     condition = alltrue([
       for impl in values(var.vertical_implementations) :
-      contains(["team4", "fake", "failing"], impl.issue_tracker) && contains(["team5", "fake", "failing"], impl.calendar)
+      contains(["team4", "fake", "failing"], impl.issue_tracker) && contains(["team5", "fake", "failing", "slow"], impl.calendar)
     ])
-    error_message = "issue_tracker must be team4, fake or failing; calendar must be team5, fake or failing."
+    error_message = "issue_tracker must be team4, fake or failing; calendar must be team5, fake, failing or slow."
   }
 }
 

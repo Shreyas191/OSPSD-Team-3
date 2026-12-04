@@ -129,7 +129,7 @@ The check confirms that the credentials are **present**, not that Dropbox **acce
 
 **Status: planned, not yet run.** This needs the team's Google Cloud project. Its owner is still to be named; see "Deployment tools" in the design document.
 
-Each environment uses its own Dropbox app, so the `test` service cannot reach the `demo` service's app folder. That gives six secrets:
+Each environment has its own three secrets. Today both hold the same app (OSPSD, Full Dropbox access) and the same Dropbox account, so `test` and `demo` read and write the same files ([#156](https://github.com/Shreyas191/OSPSD-Team-3/issues/156)). That gives six secrets:
 
 | Secret | Environment variable |
 |---|---|
@@ -146,7 +146,7 @@ Who does what:
 - **A person adds each value by hand**, so values never enter OpenTofu state or CI logs. To store the refresh token from a local login, piped so it is never printed:
 
   ```bash
-  uv run python -m dropbox_client_impl login     # log in to the test app's Dropbox account
+  uv run python -m dropbox_client_impl login     # log in to the OSPSD app's Dropbox account (test and demo share it)
   uv run python -c 'import json; print(json.load(open(".dropbox_token.json"))["refresh_token"], end="")' \
     | gcloud secrets versions add dropbox-refresh-token-test --data-file=-
   ```

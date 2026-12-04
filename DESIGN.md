@@ -83,6 +83,16 @@ A student has signed in, connected Dropbox, Trello and Google Calendar, and uplo
 8. **Verification.** After each write the API service reads the record back (`CalendarService.get`, `IssueProvider.get_issue`, `DocumentStorage` metadata) and marks the change `completed` only if the read-back matches. A write whose reply is lost is checked first where the contract allows (below, P3); if it still can't be confirmed, it is `uncertain`, never retried automatically.
 9. **Result.** The agent service reads the outcomes and the model writes a short summary. The interface shows completed, failed and uncertain changes separately, with links. A fluent summary never replaces the outcome list.
 
+#### Key scenario S3, traced: summarize upcoming work
+
+The student chooses a period and a time zone for one or all courses. The agent asks the
+existing API for the student's live course plan. In windowed mode, the agent tool groups
+confirmed deadlines by course, sorts by due time, and flags three or more deadlines across
+up to two consecutive local dates. The [S3 evaluation](docs/s3-evaluation.md) records the
+rules, coverage limits and acceptance evidence. Start dates appear as optional suggestions.
+When the student asks to save them, the agent proposes start-early cards through the
+existing approval flow.
+
 ### M2: what decisions make it work
 
 #### Decision P1: the API service is the only enforcement point; the agent service only proposes
@@ -145,7 +155,7 @@ A student has signed in, connected Dropbox, Trello and Google Calendar, and uplo
 | `list_courses()` | The user's courses and how many records we created for each |
 | `list_course_documents(course)` | Files in the course's folder |
 | `read_document(course, name)` | Text of one document in a course folder, capped and marked as content. A name with a slash, a leading dot or surrounding spaces is refused, so no path can leave the folder |
-| `get_course_plan(course)` | The deadlines we created: title, date, and the event, card and document IDs |
+| `get_course_plan(course)` | Live event, card and document records with their IDs. With an inclusive local date window and time zone, returns upcoming deadlines grouped by course, with clusters and suggested starts. In windowed mode, omit course to include all courses |
 | `propose_changes(course, time_zone, changes)` | Composed operation: validates and stores one change set across the three verticals (create, move or remove a deadline as an event plus a card; write the reference document). Changes nothing in a provider |
 
 **Model access.** `ModelClient` with `GeminiModel` (Gemini Flash-Lite through `google-genai`, automatic function calling off) and `ScriptedModel` for tests. The model is a fixed version (`gemini-3.5-flash-lite`), not the moving `-latest` alias, and each run's execution record names the version that answered, so evaluation runs compare like with like. Limits per turn: 8 model calls, 60 seconds, and a token budget; per user per day: about 25 model calls. When a limit is reached the run stops and says which. We use Gemini's **free tier** (Q4): 15 requests per minute, 250,000 tokens per minute and 500 requests per day for each project. Real launch-week use is a few people, far below that; the declared 20 simultaneous users are protected by admission control in the agent service (3 turns at once, a queue of 10, then "busy, try again"), and the test and demo keys come from **separate projects**, so evaluations and the load test can't use the demo's daily allowance. On the free tier, Google may use prompts to improve its products; course documents reach Google, which the getting-started page states. Moving to the paid tier, or another provider by configuration, removes that.
@@ -195,7 +205,7 @@ This section is written before Level 4 is built. It assumes the proposed web int
 | API service → providers | The user's own provider token, decrypted in memory for that request only | The provider, with the narrow scopes we asked for | `change_outcomes`, `external_records` |
 | Agent service → Gemini | `GEMINI_API_KEY`, readable only by the agent identity | Not applicable: the model can't act; it only produces text and tool calls | Execution records (tool calls, policy decisions, stop reason) |
 
-**The HW2 and Milestone 1 routes** (`/files`, `/workflows/bug-report`) stay public and unauthenticated, as the shared storage contract and its conformance suite require. They run on **our** test accounts (one Dropbox app per environment, our Trello board, our Google test account) and never on a student's connection: a provider client built from a student's token is created only inside an authenticated product request, so these routes can't reach student data.
+**The HW2 and Milestone 1 routes** (`/files`, `/workflows/bug-report`) stay public and unauthenticated, as the shared storage contract and its conformance suite require. They run on **our** test accounts (our Dropbox account, which test and demo share through one Full Dropbox app ([#156](https://github.com/Shreyas191/OSPSD-Team-3/issues/156)), our Trello board, our Google test account) and never on a student's connection: a provider client built from a student's token is created only inside an authenticated product request, so these routes can't reach student data.
 
 The agent service is a real boundary only because its identity can't read any provider token or the database URL (`infra/agent.tf`), and the API service accepts nothing from it that it wouldn't accept from a browser.
 
@@ -304,7 +314,7 @@ flowchart LR
     wf -->|"2 · IssueProvider<br/>(issue-tracker-contract v1.1.0)"| it["ISSUE_TRACKER_IMPL<br/>team4 · fake · failing"]
     wf -->|"3 · CalendarService<br/>(calendar-contract v0.1.0)"| cal["CALENDAR_IMPL<br/>team5 · fake · failing"]
   end
-  ds --> dbx[("Dropbox app folder<br/>/bug-reports/")]
+  ds --> dbx[("Dropbox account, shared by test and demo<br/>/bug-reports/")]
   it -->|"Team 4's TrelloIssueProvider"| trello[("Trello test board")]
   cal -->|"Team 5's team5-calendar"| gcal[("Google Calendar<br/>shared test account")]
   sm[["Secret Manager"]] -.->|"read when an instance starts"| svc
@@ -314,7 +324,7 @@ The three verticals run in one process. Each box on the right is a package. The 
 
 | Vertical | Shared contract (tag) | Implementation we run | Chosen by | Test account and where its credentials live |
 |---|---|---|---|---|
-| Cloud storage | `cloud_storage_api` [`0.3.1`](https://github.com/Dayana20/ospsd26-cloud-storage/tree/0.3.1) (Dayana20/ospsd26-cloud-storage) | Ours: `DropboxDocumentStorage` (`v0.3.0`) | Always ours (`app.py`) | One Dropbox app per environment; `dropbox-*-<env>` in Secret Manager; locally `.env` and `.dropbox_token.json` |
+| Cloud storage | `cloud_storage_api` [`0.3.1`](https://github.com/Dayana20/ospsd26-cloud-storage/tree/0.3.1) (Dayana20/ospsd26-cloud-storage) | Ours: `DropboxDocumentStorage` (`v0.3.0`) | Always ours (`app.py`) | One Dropbox app (OSPSD, Full Dropbox) and one account for both environments ([#156](https://github.com/Shreyas191/OSPSD-Team-3/issues/156)); `dropbox-*-<env>` in Secret Manager; locally `.env` and `.dropbox_token.json` |
 | Issue tracker | `issue-tracker-contract` `issue-tracker-contract-v1.1.0` (Tyler-Arciniaga/OSPSD-Team-4, `contract/`) | Team 4: `team-4-issue-tracker-trello` `team-4-issue-tracker-trello-v1.0.0` | `ISSUE_TRACKER_IMPL` | Our Trello test board; `trello-{api-key,token,list-id}-test` in Secret Manager; locally `.env` |
 | Calendar | `calendar-contract` `v0.1.0` (Airbus-A330/OSPSD-Calendar) | Team 5: `team5-calendar` `team5-calendar-v0.1.0` | `CALENDAR_IMPL` | Google account `shareddrive1515@gmail.com`, as a test user of our OAuth app; `calendar-token-test` in Secret Manager, mounted as a file; locally `~/.config/ospsd-team3/token.json` |
 

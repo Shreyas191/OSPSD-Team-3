@@ -1,5 +1,7 @@
 """The interface skeleton: the start page renders, and health answers without other services."""
 
+from urllib.parse import parse_qs, urlsplit
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -51,6 +53,28 @@ def test_the_interface_publishes_no_api_docs(path: str) -> None:
     assert client.get(path).status_code == 404
 
 
+@pytest.mark.parametrize("path", ["/", "/getting-started", "/auth/callback"])
+def test_every_page_links_to_a_prefilled_support_issue(
+    monkeypatch: pytest.MonkeyPatch,
+    path: str,
+) -> None:
+    """The footer, on error pages too, opens a public issue that warns before anyone types."""
+    monkeypatch.setenv("RELEASE", "0123456789abcdef")
+
+    page = client.get(f"{path}?state=secret-state&code=secret-code").text
+
+    footer = page.split("<footer>")[1]
+    link = footer.split('<a href="')[2].split('"')[0].replace("&amp;", "&")
+    assert f'{link.replace("&", "&amp;")}">Report a problem</a>' in footer
+    url = urlsplit(link)
+    assert (url.netloc, url.path) == ("github.com", "/Shreyas191/OSPSD-Team-3/issues/new")
+    query = parse_qs(url.query)
+    assert query["title"] == ["Support: "]
+    assert query["body"][0].startswith("**This issue is public.**")
+    assert "Release: 0123456\n" in query["body"][0]
+    assert "secret" not in link
+
+
 def test_the_getting_started_page_takes_a_new_user_through_s1() -> None:
     """Anyone can open the page, and it walks through every step of setting up a course."""
     response = client.get("/getting-started")
@@ -83,3 +107,4 @@ def test_the_getting_started_page_states_the_limits_and_what_is_shared() -> None
     assert "starts <strong>unchecked</strong>" in text
     assert "disconnected from our account" in text
     assert "Apps / Course Autopilot / Course Autopilot / CS-GY 6083" in text
+    assert "Set this up before you start:</strong> signing up for Trello" in text
