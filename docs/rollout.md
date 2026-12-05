@@ -271,7 +271,7 @@ The queries use a read-only database role (section 9). Each run also writes one 
 | Agent release rollback | Dec 4 | **Rollback restored turns in 5 s** with one command. **The gate didn't stop the faulty release on `test`**: it checks only `/health` there, so the release took all traffic for 57 s. See below | Template step added to section 4. #175 (misleading "no such conversation"); the `test` gate needs a smoke session (#165) |
 | Game day (model key rejected) | Dec 4 | **Recovered with the runbook as written, in 22 s.** Turns failed for 49 min, because the alert's email didn't reach the person responding. See below | #174 (alert recipients). Runbook: confirm with a test turn; query 2 h back, not 30 min |
 | Neon restore into a throwaway branch | pending | | |
-| Stage 1: our team on `demo` | Dec 1 to Dec 5 (in progress) | **3 of 5 people** completed S1 with every date correct: Shreyas (with help), Zesan, John. Jing and Victor still to run. See below | Getting-started page (#146); set up Trello first (#171); reply describes a moved date backwards (#170); retry a transient Gemini error (#169) |
+| Stage 1: our team on `demo` | Dec 1 to Dec 5 (in progress) | **5 of 5 people** completed S1 with every date correct: Shreyas (with help), Zesan, John, Jing, Victor. See below | Getting-started page (#146); set up Trello first (#171); reply describes a moved date backwards (#170); retry a transient Gemini error (#169) |
 | Stage 2: sister team on `demo` | pending | | |
 | Signed-in smoke check on `demo` | Dec 3 | Passed on all three services (job 2945); see section 3 | Copying the session: the Network tab, not the cookie list |
 
@@ -371,4 +371,24 @@ John's own Google, Dropbox and Trello accounts (the same ones he used for the S1
 
 About 4.5 minutes from start to the last change. **What it doesn't show:** how long a new student takes. The Trello board already existed and Dropbox had already approved the app during the `test` run, so connecting took one minute. One more thing seen: the `test` run's course (CS-GY 6083) is listed on `demo` too, with no deadlines, because both environments use the same Dropbox app folder for a person.
 
-**Remaining:** Jing's and Victor's runs.
+### Stage 1, Jing (Dec 5)
+
+Total: 15 minutes from start to finish.
+About 10 minutes creating a new Trello account and uploading the syllabus to Dropbox, the rest of the run
+took about 5 minutes:
+The conversation lasted 5 turns:
+- One to set up the course (agent took 0m:49s)
+- Two due to setting up the folders in Dropbox wrongly and having to fix it (agent took 0m:20s)
+- One to ask for the course proposal to be created (agent took 0m:32s)
+- One to correct some errors (agent took 0m:46s)
+
+### Stage 1, Victor (Dec 5)
+
+Following the getting_started guide:
+
+| Check | Result |
+|---|---|
+| Connections | Signing in with Google OAuth, connecting Google Calendar, Trello, Dropbox, 12 minutes |
+| Assistant turn | Created proposal with four calendar events and four trello cards in 1 minute |
+| Execution | Setup successful, all Calendar events and Trello dates correct  |
+| Errors | N/A |
