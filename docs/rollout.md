@@ -322,7 +322,7 @@ On `course-agent-test`, Dec 4 23:49 to Dec 5 00:41 UTC. No merges into `hw2` dur
 3. **The runbook's query looked back only 30 minutes,** and found nothing when the response started 48 minutes later. It now looks back 2 hours.
 4. **Open question: who can make a new Gemini key.** The fix needs a new key from AI Studio. The drill reused the real key, so it didn't test whether the person on duty can create one.
 
-**What the drill didn't test:** a blind diagnosis (the responder knew the cause), and the commands were run by an AI coding assistant working from the runbook at John's direction, so the runbook's clarity for a person reading it cold is still untested.
+**What the drill didn't test:** a blind diagnosis. The responder knew the cause and wrote the rollout plan, so how clear the runbook is to someone reading it cold is still untested.
 
 ### Stage 1, first run (Dec 1)
 
