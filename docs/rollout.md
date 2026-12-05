@@ -397,26 +397,6 @@ Following the getting_started guide:
 
 ### Backup restore (Dec 5)
 
-Run at `2026-12-05T03:52:37Z` by Jing (who did not write the backup runbook) on two temporary `postgres:18` Docker containers (matching Neon's PostgreSQL 18) backed by a disposable volume (`./mountpoint/`), which was cleaned up afterward.
-
-**Why not Neon:** Neon was unavailable for this drill because the Neon account holder was unavailable and the rest of the team failed to ask him for access ahead of time — an oversight on all teammates' parts. The drill therefore exercised the `pg_dump` / `pg_restore` path from [database-backup.md](database-backup.md) against a fresh PostgreSQL 18 instance, not Neon's branch-restore UI or Cloud Storage download.
-
-| Step | Command / check | Observed |
-|---|---|---|
-| Schema & seed | Applied all Alembic migrations (`Database.upgrade()`) on source DB and seeded representative rows | `users: 2`, `conversations: 2`, `messages: 3`, `proposals: 2`, `approvals: 1`, `change_outcomes: 3` |
-| Backup (`pg_dump`) | `pg_dump --format=custom` (same format as `backup_main.py`) | **267 ms**, **27,409 bytes**, exit `0` |
-| Restore (`pg_restore`) | `pg_restore --no-owner --no-privileges --clean --if-exists` into empty disposable PostgreSQL 18 instance | **1,067 ms (~1.1 s)**, exit `0` |
-| Row-count check | Counted all 6 tables on source vs. restored DB | Exact match (`users: 2`, `conversations: 2`, `messages: 3`, `proposals: 2`, `approvals: 1`, `change_outcomes: 3`) |
-| Representative operation | Queried restored DB through `course_autopilot_store` for user `drill-sub-1`, conversation `"CS-GY 6083 setup"`, completed proposal (3 changes), and 3 completed `change_outcomes` | Passed; all fields and foreign-key relationships intact |
-| Teardown | Removed both temporary containers and deleted the dump and volume data | Clean |
-
-**Recovery time and possible data loss:**
-- **Recovery time (RTO):** **~1.1 s** for `pg_restore` itself (at launch-week scale, expect **~2–5 min** end to end including downloading the dump from Cloud Storage, creating a Neon branch, and verifying row counts).
-- **Possible data loss (RPO):** up to **24 hours** when restoring from the daily 04:00 Eastern `pg_dump` (or **0–6 hours** using Neon's point-in-time branch restore if caught within 6 hours).
-
-
-### Backup restore (Dec 5)
-
 Run by Jing (who did not write the backup runbook) on an ad-hoc deployment on a VPS running `postgres:18` Docker containers
 
 **Note:** Neon was unavailable for this drill because the Neon account holder was unavailable and the rest of the team failed to ask him for access ahead of time, which was an oversight on all teammates' parts. The drill therefore exercised the `pg_dump` / `pg_restore` path from [database-backup.md](database-backup.md) against a fresh PostgreSQL 18 instance, not Neon's branch-restore UI or Cloud Storage download.
