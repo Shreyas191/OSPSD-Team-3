@@ -15,7 +15,7 @@ Open the alert's **Logs** link, or:
 ```bash
 gcloud logging read 'resource.type="cloud_run_revision"
   resource.labels.service_name="cloud-storage-service-demo" httpRequest.status>=500' \
-  --freshness=30m --limit=20 \
+  --freshness=2h --limit=20 \
   --format="table(timestamp,httpRequest.status,httpRequest.requestMethod,httpRequest.requestUrl,resource.labels.revision_name)"
 ```
 
@@ -120,7 +120,7 @@ Each turn writes one run record (`"event": "agent_run"`) with its stop reason an
 ```bash
 gcloud logging read 'jsonPayload.event="agent_run"
   jsonPayload.stop_reason=("model_unavailable" OR "api_unavailable")' \
-  --freshness=30m --limit=20 \
+  --freshness=2h --limit=20 \
   --format="table(timestamp,resource.labels.service_name,jsonPayload.stop_reason,jsonPayload.tools)"
 ```
 
@@ -136,6 +136,7 @@ gcloud logging read 'jsonPayload.event="agent_run"
 
 - the alert email says **closed** (once 5 minutes pass with 3 or fewer failed turns and 5 or fewer agent 5xx);
 - the agent dashboard's Task success panel shows turns ending `replied` or `proposal_ready` again.
+- **and** a test turn, signed in as a test user, ends with an answer. The alert also closes when students simply stop sending (the game day saw it close 3 minutes after opening with the fault still serving), so a closed alert alone doesn't mean it's fixed.
 
 **Recovery can't undo:** nothing to undo. A failed turn changed nothing; the student sends the message again. If the agent crashed after `propose_changes` stored a proposal, that proposal is still pending and the student can review it.
 
@@ -218,7 +219,7 @@ gcloud secrets versions access latest --secret=smoke-session-demo --project=osps
 | Date | Environment | How it was triggered | Opened (email received) | Closed | Notes |
 |---|---|---|---|---|---|
 | 2026-11-11 | `test` | 8 bursts of 60 concurrent `GET /files/metadata` (20:33:54–20:35:27 UTC) with `BASE_URL=<test url> uv run python scripts/overload_demo.py /alert-drill/does-not-exist.txt 60 60`, run 4 times 20 s apart. 301 requests got `503 service_busy`; Cloud Monitoring counted 221 + 80 5xx in the minutes ending 20:35 and 20:36, then 0. | Yes: "opened" email received at the alert address | Yes: "closed" email received after the errors stopped | Read-only requests for a missing file, so no Dropbox data changed. The other 189 requests were `404` (caller errors, not counted). No action needed: the limiter recovers when the burst ends. |
-| Pending | `test` | **Agent alert**: the drill below, once the agent loop (#92) is deployed and `agent_monitoring.tf` is applied | | | Expected: opens about 6 minutes after the first failed turn (5-minute window, held for 1 minute); closes about 5 minutes after the last. |
+| 2026-12-04 | `test` | **Agent alert**, during the game day ([Rollout](rollout.md#game-day-dec-4)): a revision with a rejected model key served `test`; 5 turns failed with `model_unavailable` between 23:50:30 and 23:50:47 UTC | Yes: opened at 23:56:33 (Cloud Monitoring), 5 min 46 s after the first failed turn; emailed to the alert address only (#174) | Yes: closed at 23:59:23, while the fault was still serving, because no more turns came in | As expected (about 6 minutes to open). Recovered at 00:39:23 with the "Gemini rejects our key" steps. |
 | Pending | `test` | **Execution alert**: the [drill](#execution-alert-drill) below, once `execution_monitoring.tf` is applied | | | Expected: opens within a few minutes of the line being written (log-based metrics lag by up to about 2 minutes); closes about 5 minutes later. |
 
 ### Agent alert drill

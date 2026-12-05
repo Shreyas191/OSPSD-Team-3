@@ -148,9 +148,18 @@ Then run the smoke check against the service URL. Roll back the service whose er
 
 **What rollback can't undo:** the schema, configuration and secrets; and changes a faulty release already made in the database or in students' Dropbox, Trello or Calendar. Database changes can be restored within 6 hours (section 6); provider changes have to be found through the proposals' outcomes and removed with the student.
 
-**Drill (pending):** repeat the HW2 [rollback drill](rollback-drill.md) for the agent service: a deliberately broken agent release deployed with no traffic must fail its check, and a rollback must restore turns. It needs an account with deploy rights on the project and the agent loop deployed (#92).
+**Moving traffic doesn't change the service's template.** If the fault is a setting rather than the image, the template still holds it after the rollback, and the next deploy builds on the template and brings the fault back. Put the setting right on the template with no traffic, and check that the template's `release` label names the release now serving:
 
-## 5. Game day (pending)
+```bash
+gcloud run services update course-agent-demo --region=us-central1 --no-traffic \
+  --update-env-vars=<NAME>=<good value> --update-labels=release=<good sha>
+gcloud run services describe course-agent-demo --region=us-central1 --format=json \
+  | jq '.spec.template.metadata.labels.release, .spec.template.spec.containers[0].env'
+```
+
+**Drill:** run on Dec 4 on `test`; results in [section 10](#agent-release-rollback-dec-4).
+
+## 5. Game day
 
 A planned failure on `test`, recovered by a teammate who didn't write the runbook, using only the runbook and the dashboards.
 
@@ -158,6 +167,8 @@ A planned failure on `test`, recovered by a teammate who didn't write the runboo
 - **Who:** John injects the failure and observes; the responder is a teammate who didn't write the runbook (Zesan, Jing or Victor). The responder isn't told the cause.
 - **The failure:** the model key is rejected on the agent service. It is a realistic failure (a revoked key, or the project's billing changing), it is recoverable without touching data, and it fires the agent alert, so the same exercise is the alert's test from firing to clearing. It is injected with the [agent alert drill](runbook.md#agent-alert-drill) steps, on a revision that serves the test service.
 - **What we record:** time to detect (alert email), time to diagnose (cause named), time to recover (turns succeed again), every place the runbook was unclear or wrong, and the fix for each.
+
+**Run on Dec 4** on `test`, not as planned in two ways: John was the responder (assigned by Shreyas), and he wrote this plan and knew the cause. So it tests the runbook's steps and the alert, not a blind diagnosis. Results in [section 10](#game-day-dec-4).
 
 ## 6. Backup restore (pending)
 
@@ -257,12 +268,61 @@ The queries use a read-only database role (section 9). Each run also writes one 
 
 | Drill | Date | Result | Findings and fixes |
 |---|---|---|---|
-| Agent release rollback | pending | | |
-| Game day (model key rejected) | pending | | |
+| Agent release rollback | Dec 4 | **Rollback restored turns in 5 s** with one command. **The gate didn't stop the faulty release on `test`**: it checks only `/health` there, so the release took all traffic for 57 s. See below | Template step added to section 4. #175 (misleading "no such conversation"); the `test` gate needs a smoke session (#165) |
+| Game day (model key rejected) | Dec 4 | **Recovered with the runbook as written, in 22 s.** Turns failed for 49 min, because the alert's email didn't reach the person responding. See below | #174 (alert recipients). Runbook: confirm with a test turn; query 2 h back, not 30 min |
 | Neon restore into a throwaway branch | pending | | |
 | Stage 1: our team on `demo` | Dec 1 (in progress) | **1 of 5 people**, with help: every date correct, but not "with no help". See below | Getting-started page (#146) |
 | Stage 2: sister team on `demo` | pending | | |
 | Signed-in smoke check on `demo` | Dec 3 | Passed on all three services (job 2945); see section 3 | Copying the session: the Network tab, not the cookie list |
+
+### Agent release rollback (Dec 4)
+
+On `course-agent-test` only, from release `24a3521`, between 23:31 and 23:34 UTC. No merges into `hw2` happened during the run. It changed no student data and used about 3 model calls, all on the good release.
+
+**The fault:** the release's own image with one wrong setting, `API_BASE_URL` pointing at a path the `test` API doesn't have. Docker wasn't available to build a faulty image, and a wrong setting in one environment is one of the faults the gate exists for ([HW2 drill](rollback-drill.md)). It fails every turn, and `/health` still answers `200`.
+
+| Check | Expected | Observed (UTC) |
+|---|---|---|
+| Baseline turn, "List my courses." | names the course | 23:31, names "CS-GY 6083" (the first try got a Gemini `503`, Google overloaded; the retry worked) |
+| The pipeline's deploy step (`scripts/deploy_agent.sh`, unchanged) with the faulty setting | the check fails, no traffic moves | **`/health` 200, signed-in check skipped (no smoke session on `test`), 100% of traffic moved to `rel-drill01` at 23:32:36** |
+| A student's turn on the faulty release | fails | 23:32:52, the page says **"There's no such conversation"** (the API's `404` for the wrong path, passed through; no run record written) |
+| Rollback, `update-traffic --to-tags=rel-24a3521=100` | one command | 23:33:28 to 23:33:33, **5 s** |
+| Turn after rollback | works | 23:33:49, names "CS-GY 6083" in 7 s |
+| Template | holds the good setting | still held the wrong one; put right by hand at 23:33:57, drill tag removed (its URL then answered `404`) |
+
+**Findings:**
+
+1. **On `test` the agent's gate is liveness only.** Without a stored smoke session, a release that breaks every turn passes. On `demo` the signed-in turn ("List my courses.") would have stopped it. Storing a session for `test` too (#165) closes the gap.
+2. **The student is told something false** (#175): a misconfigured agent shows "There's no such conversation", which also sends whoever is on duty looking for a deleted conversation. It isn't counted by the failing-turns alert either.
+3. **Rolling back traffic leaves the template wrong**, so the next deploy brings the fault back; the deploy script's `release` label also stayed `drill01` on the template until it was set back. Section 4 now says to fix both.
+
+### Game day (Dec 4)
+
+On `course-agent-test`, Dec 4 23:49 to Dec 5 00:41 UTC. No merges into `hw2` during the run. No student data changed (failed turns only read), and the failing turns made no successful model calls.
+
+**The fault:** a rejected key added as version 2 of `gemini-api-key-test` (version 1, the real key, untouched), and a new revision from the serving image, reading it, given all traffic. That is how a revoked key shows up, so the runbook's fix applies as written. The [agent alert drill](runbook.md#agent-alert-drill)'s shortcut (the key as a plain setting) would make that fix fail for reasons that have nothing to do with the runbook.
+
+| Time (UTC) | Step |
+|---|---|
+| 23:50:15 | The revision with the rejected key serves 100% of `test` |
+| 23:50:30 to 23:50:47 | 5 turns as the test student, each "The assistant failed to answer; try again later." |
+| 23:56:33 | Alert **opened** (5 min 46 s after the first failed turn), emailed to the alert address |
+| 23:59:23 | Alert **closed** by itself, the fault still serving: no new turns came in |
+| 00:38:49 | Diagnosed with the runbook's step 1: `model_unavailable` on every turn, Gemini answering `400`, so row "Gemini rejects our key" |
+| 00:39:01 to 00:39:23 | Recovered with that row's steps: a new key version (for the drill, version 1's value piped in, never printed), a new revision from the serving image, traffic moved: **22 s** |
+| 00:39:41 | A turn works again (5 s) |
+| 00:39 to 00:41 | Rejected version disabled; traffic back on `rel-24a3521`'s revision; drill tag and labels removed; a last turn worked at 00:41:07 |
+
+**Time to detect:** 5 min 46 s for the alert to open, but nobody responding saw it. **Time to diagnose:** under a minute once looked at. **Time to recover:** 22 s. **Total time turns failed:** about 49 minutes, almost all of it waiting.
+
+**Findings:**
+
+1. **The alert reached nobody on duty** (#174). Every alert goes to one email address (`alert_email`), not to the day's on-duty person. This is what made the outage 49 minutes instead of a few.
+2. **A closed alert doesn't mean fixed.** It closed 3 minutes after opening because the test stopped sending turns. The runbook's "Confirm it's fixed" now also asks for a test turn.
+3. **The runbook's query looked back only 30 minutes,** and found nothing when the response started 48 minutes later. It now looks back 2 hours.
+4. **Open question: who can make a new Gemini key.** The fix needs a new key from AI Studio. The drill reused the real key, so it didn't test whether the person on duty can create one.
+
+**What the drill didn't test:** a blind diagnosis. The responder knew the cause and wrote the rollout plan, so how clear the runbook is to someone reading it cold is still untested.
 
 ### Stage 1, first run (Dec 1)
 
