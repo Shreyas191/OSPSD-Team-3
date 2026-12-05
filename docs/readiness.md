@@ -172,4 +172,22 @@ These are small samples from one place. They set the starting assumptions above;
 - **Trello and Calendar write latency** through Teams 4's and 5's packages. Measured in the load test (#111).
 - **Whether the SLOs hold under load.** That is the load test (#111), which runs the workload in section 1. Its plan and, once run, its results are in the [load test](load-test.md).
 
-Still to come in this record: the load test (#111); the alert drill (#112, once the agent loop is deployed); rollout, game day and backup restore (#113, plan in [PR #120](https://github.com/Shreyas191/OSPSD-Team-3/pull/120)); and the launch decision (#114).
+Still to come in this record: the load test (#111) and the alert drill (#112) are linked from their respective docs; rollout, game day, and backup restore (#113) are recorded in [rollout.md](rollout.md).
+
+## 6. Launch decision
+
+**Decision: Ready with restrictions** (as of Dec 5, 2026, for Launch Week Dec 2-6 on `demo`).
+
+### Restrictions
+- **Audience:** Open to our team (Stage 1: 5/5 completed) and the sister team (Stage 2) first, then the rest of the class once Stage 2 completes cleanly.
+- **Supported scope:** Key scenario S1 (syllabus setup across Google Calendar, Trello, and Dropbox) and course listing/status checks. Users must set up their Trello board before running S1 (#171).
+- **Quotas & limits:** Our service is currently unable to serve any more than one user at a time because we are currently bounded by Gemini free-tier limits (15 requests/min, 500 requests/day).
+
+### Remaining risks
+
+| Risk | User impact | Mitigation | Owner | Follow-up date |
+|---|---|---|---|---|
+| **Neon project access not shared** | Backup restore was verified on an ad-hoc VPS deployment rather than a Neon branch; Neon branch-restore UI/Cloud Storage download is untested by non-owners | Share Neon project access across the team and run a quick Neon branch-restore check | Shreyas | Dec 6, 2026 |
+| **Stage 2 (sister team) not yet run** | External first-time users may hit onboarding or OAuth friction not seen by the team | Monitor `launch-support` issues and Slack during Stage 2 before widening to the full class | Team 3 (on-duty) | Dec 6, 2026 |
+| **`test` deploy gate skips signed-in check** | A faulty `test` deployment can pass `/health` and take traffic until rolled back | Add a smoke session on `test` (#165); `demo` already runs the full signed-in smoke check | John | Dec 9, 2026 |
+
