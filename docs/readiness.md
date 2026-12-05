@@ -169,10 +169,9 @@ These are small samples from one place. They set the starting assumptions above;
 ## What this record does not establish yet
 
 - **Model latency and tokens per turn.** A1 measured single extraction calls, and one proposing turn has been measured (above). Turns in general are still estimated until the agent loop records every run (#92) and the S1 evaluation runs five times (#103).
-- **Trello and Calendar write latency** through Teams 4's and 5's packages. Measured in the load test (#111).
-- **Whether the SLOs hold under load.** That is the load test (#111), which runs the workload in section 1. Its plan and, once run, its results are in the [load test](load-test.md).
+- **Trello and Calendar write latency** through Teams 4's and 5's packages, and **whether the SLOs hold under load.** Measured in the Dec 3 [load test](load-test.md) (#111): safety guarantees held in every phase, while agent turn success rate did not due to ~9% Gemini refusals.
 
-Still to come in this record: the load test (#111) and the alert drill (#112) are linked from their respective docs; rollout, game day, and backup restore (#113) are recorded in [rollout.md](rollout.md).
+The alert drill (#112) is linked from its doc; rollout, game day, and backup restore (#113) are recorded in [rollout.md](rollout.md); unit economics are analyzed in [unit-economics.md](unit-economics.md).
 
 ## 6. Launch decision
 
