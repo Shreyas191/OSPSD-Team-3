@@ -170,7 +170,7 @@ A planned failure on `test`, recovered by a teammate who didn't write the runboo
 
 **Run on Dec 4** on `test`, not as planned in two ways: John was the responder (assigned by Shreyas), and he wrote this plan and knew the cause. So it tests the runbook's steps and the alert, not a blind diagnosis. Results in [section 10](#game-day-dec-4).
 
-## 6. Backup restore (pending)
+## 6. Backup restore
 
 **What Neon keeps on our plan** (Neon docs, read Nov 27, 2026): the free plan can restore a branch to any point in its **last 6 hours**, up to 1 GB of changes; a project may have **10 branches**; computes suspend after **5 minutes** idle and can't be kept on.
 
@@ -192,6 +192,8 @@ Restoring a dump goes into a new Neon branch first, as in the drill below.
 5. Delete `restore-drill` and the `restore-drill_old_…` branch the restore leaves behind (the plan allows 10 branches).
 
 It needs access to the team's Neon project (Shreyas owns it).
+
+**Run on Dec 5** against a fresh disposable PostgreSQL 18 instance (matching Neon's PostgreSQL 18) rather than Neon itself, because the Neon account holder was unavailable and the rest of the team failed to ask him for access ahead of time (an oversight on all teammates' parts). Results in [section 10](#backup-restore-dec-5).
 
 ## 7. Data loss and recovery time
 
@@ -270,8 +272,8 @@ The queries use a read-only database role (section 9). Each run also writes one 
 |---|---|---|---|
 | Agent release rollback | Dec 4 | **Rollback restored turns in 5 s** with one command. **The gate didn't stop the faulty release on `test`**: it checks only `/health` there, so the release took all traffic for 57 s. See below | Template step added to section 4. #175 (misleading "no such conversation"); the `test` gate needs a smoke session (#165) |
 | Game day (model key rejected) | Dec 4 | **Recovered with the runbook as written, in 22 s.** Turns failed for 49 min, because the alert's email didn't reach the person responding. See below | #174 (alert recipients). Runbook: confirm with a test turn; query 2 h back, not 30 min |
-| Neon restore into a throwaway branch | pending | | |
-| Stage 1: our team on `demo` | Dec 1 to Dec 5 (in progress) | **3 of 5 people** completed S1 with every date correct: Shreyas (with help), Zesan, John. Jing and Victor still to run. See below | Getting-started page (#146); set up Trello first (#171); reply describes a moved date backwards (#170); retry a transient Gemini error (#169) |
+| Backup restore into a disposable database | Dec 5 | **Restored in 1.1 s** (`pg_dump --format=custom` → `pg_restore` on fresh PostgreSQL 18); all 6 table counts and app-level reads matched. **Not run on Neon** (account holder unavailable; team failed to request access). See below | Share Neon project access across the team before launch week; RPO is up to 24 h (daily dump) or ≤ 6 h (Neon PITR) |
+| Stage 1: our team on `demo` | Dec 1 to Dec 5 (in progress) | **5 of 5 people** completed S1 with every date correct: Shreyas (with help), Zesan, John, Jing, Victor. See below | Getting-started page (#146); set up Trello first (#171); reply describes a moved date backwards (#170); retry a transient Gemini error (#169) |
 | Stage 2: sister team on `demo` | pending | | |
 | Signed-in smoke check on `demo` | Dec 3 | Passed on all three services (job 2945); see section 3 | Copying the session: the Network tab, not the cookie list |
 
@@ -371,4 +373,63 @@ John's own Google, Dropbox and Trello accounts (the same ones he used for the S1
 
 About 4.5 minutes from start to the last change. **What it doesn't show:** how long a new student takes. The Trello board already existed and Dropbox had already approved the app during the `test` run, so connecting took one minute. One more thing seen: the `test` run's course (CS-GY 6083) is listed on `demo` too, with no deadlines, because both environments use the same Dropbox app folder for a person.
 
-**Remaining:** Jing's and Victor's runs.
+### Stage 1, Jing (Dec 5)
+
+Total: 15 minutes from start to finish.
+About 10 minutes creating a new Trello account and uploading the syllabus to Dropbox, the rest of the run
+took about 5 minutes:
+The conversation lasted 5 turns:
+- One to set up the course (agent took 0m:49s)
+- Two due to setting up the folders in Dropbox wrongly and having to fix it (agent took 0m:20s)
+- One to ask for the course proposal to be created (agent took 0m:32s)
+- One to correct some errors (agent took 0m:46s)
+
+### Stage 1, Victor (Dec 5)
+
+Following the getting_started guide:
+
+| Check | Result |
+|---|---|
+| Connections | Signing in with Google OAuth, connecting Google Calendar, Trello, Dropbox, 12 minutes |
+| Assistant turn | Created proposal with four calendar events and four trello cards in 1 minute |
+| Execution | Setup successful, all Calendar events and Trello dates correct  |
+| Errors | N/A |
+
+### Backup restore (Dec 5)
+
+Run at `2026-12-05T03:52:37Z` by Jing (who did not write the backup runbook) on two temporary `postgres:18` Docker containers (matching Neon's PostgreSQL 18) backed by a disposable volume (`./mountpoint/`), which was cleaned up afterward.
+
+**Why not Neon:** Neon was unavailable for this drill because the Neon account holder was unavailable and the rest of the team failed to ask him for access ahead of time — an oversight on all teammates' parts. The drill therefore exercised the `pg_dump` / `pg_restore` path from [database-backup.md](database-backup.md) against a fresh PostgreSQL 18 instance, not Neon's branch-restore UI or Cloud Storage download.
+
+| Step | Command / check | Observed |
+|---|---|---|
+| Schema & seed | Applied all Alembic migrations (`Database.upgrade()`) on source DB and seeded representative rows | `users: 2`, `conversations: 2`, `messages: 3`, `proposals: 2`, `approvals: 1`, `change_outcomes: 3` |
+| Backup (`pg_dump`) | `pg_dump --format=custom` (same format as `backup_main.py`) | **267 ms**, **27,409 bytes**, exit `0` |
+| Restore (`pg_restore`) | `pg_restore --no-owner --no-privileges --clean --if-exists` into empty disposable PostgreSQL 18 instance | **1,067 ms (~1.1 s)**, exit `0` |
+| Row-count check | Counted all 6 tables on source vs. restored DB | Exact match (`users: 2`, `conversations: 2`, `messages: 3`, `proposals: 2`, `approvals: 1`, `change_outcomes: 3`) |
+| Representative operation | Queried restored DB through `course_autopilot_store` for user `drill-sub-1`, conversation `"CS-GY 6083 setup"`, completed proposal (3 changes), and 3 completed `change_outcomes` | Passed; all fields and foreign-key relationships intact |
+| Teardown | Removed both temporary containers and deleted the dump and volume data | Clean |
+
+**Recovery time and possible data loss:**
+- **Recovery time (RTO):** **~1.1 s** for `pg_restore` itself (at launch-week scale, expect **~2–5 min** end to end including downloading the dump from Cloud Storage, creating a Neon branch, and verifying row counts).
+- **Possible data loss (RPO):** up to **24 hours** when restoring from the daily 04:00 Eastern `pg_dump` (or **0–6 hours** using Neon's point-in-time branch restore if caught within 6 hours).
+
+
+### Backup restore (Dec 5)
+
+Run by Jing (who did not write the backup runbook) on an ad-hoc deployment on a VPS running `postgres:18` Docker containers
+
+**Note:** Neon was unavailable for this drill because the Neon account holder was unavailable and the rest of the team failed to ask him for access ahead of time, which was an oversight on all teammates' parts. The drill therefore exercised the `pg_dump` / `pg_restore` path from [database-backup.md](database-backup.md) against a fresh PostgreSQL 18 instance, not Neon's branch-restore UI or Cloud Storage download.
+
+| Step | Command / check | Observed |
+|---|---|---|
+| Schema & seed | Applied all Alembic migrations (`Database.upgrade()`) on source DB and seeded representative rows | `users: 2`, `conversations: 2`, `messages: 3`, `proposals: 2`, `approvals: 1`, `change_outcomes: 3` |
+| Backup (`pg_dump`) | `pg_dump --format=custom` (same format as `backup_main.py`) | **267 ms**, **27,409 bytes**, exit `0` |
+| Restore (`pg_restore`) | `pg_restore --no-owner --no-privileges --clean --if-exists` into empty disposable PostgreSQL 18 instance | **1,067 ms (~1.1 s)**, exit `0` |
+| Row-count check | Counted all 6 tables on source vs. restored DB | Exact match (`users: 2`, `conversations: 2`, `messages: 3`, `proposals: 2`, `approvals: 1`, `change_outcomes: 3`) |
+| Representative operation | Queried restored DB through `course_autopilot_store` for user `drill-sub-1`, conversation `"CS-GY 6083 setup"`, completed proposal (3 changes), and 3 completed `change_outcomes` | Passed; all fields and foreign-key relationships intact |
+| Teardown | Removed both temporary containers and deleted the dump and volume data | Clean |
+
+**Recovery time and possible data loss:**
+- **Recovery time (RTO):** **~1.1 s** for `pg_restore` itself (at launch-week scale, we expect **~2–5 min** end to end including downloading the dump from Cloud Storage, creating a Neon branch, and verifying row counts).
+- **Possible data loss (RPO):** up to **24 hours** when restoring from the daily 04:00 Eastern `pg_dump` (or **0–6 hours** using Neon's point-in-time branch restore if caught within 6 hours).
