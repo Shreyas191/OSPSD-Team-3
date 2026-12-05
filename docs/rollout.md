@@ -271,7 +271,7 @@ The queries use a read-only database role (section 9). Each run also writes one 
 | Agent release rollback | Dec 4 | **Rollback restored turns in 5 s** with one command. **The gate didn't stop the faulty release on `test`**: it checks only `/health` there, so the release took all traffic for 57 s. See below | Template step added to section 4. #175 (misleading "no such conversation"); the `test` gate needs a smoke session (#165) |
 | Game day (model key rejected) | Dec 4 | **Recovered with the runbook as written, in 22 s.** Turns failed for 49 min, because the alert's email didn't reach the person responding. See below | #174 (alert recipients). Runbook: confirm with a test turn; query 2 h back, not 30 min |
 | Neon restore into a throwaway branch | pending | | |
-| Stage 1: our team on `demo` | Dec 1 (in progress) | **1 of 5 people**, with help: every date correct, but not "with no help". See below | Getting-started page (#146) |
+| Stage 1: our team on `demo` | Dec 1 to Dec 5 (in progress) | **3 of 5 people** completed S1 with every date correct: Shreyas (with help), Zesan, John. Jing and Victor still to run. See below | Getting-started page (#146); set up Trello first (#171); reply describes a moved date backwards (#170); retry a transient Gemini error (#169) |
 | Stage 2: sister team on `demo` | pending | | |
 | Signed-in smoke check on `demo` | Dec 3 | Passed on all three services (job 2945); see section 3 | Copying the session: the Network tab, not the cookie list |
 
@@ -342,4 +342,33 @@ Shreyas, on `demo`, release `3d8e253`, with their own Google and Trello accounts
 - **The dates were compared with the syllabus after the run, not before approval.** Approving makes the changes at once, so the review page is the last chance to check them.
 - **Not checked:** the text of the plan document the run wrote.
 
-The other four people's runs are still to do.
+### Stage 1, Zesan (Dec 3)
+
+From Zesan's notes, posted on #107 by Jing. With their own accounts and syllabus, on `demo`.
+
+| Check | Result |
+|---|---|
+| Time | About 17 minutes (4:30 to 4:47 PM), of which 7 to 10 were spent signing up for Trello: the browser's cookie settings blocked Trello's sign-up |
+| Setup | The assistant set up the course from the syllabus; "all the details were correct and in their correct positions" |
+| Changing the plan | Asked to move the final exam from Dec 21 to Dec 17: the change was right, but the assistant's reply described it backwards, from the 17th to the 21st (#170) |
+
+**What changed because of it:** the getting-started page now says to set up Trello before starting (#171).
+
+### Stage 1, John (Dec 5)
+
+John's own Google, Dropbox and Trello accounts (the same ones he used for the S1 run on `test`, #95), on `demo`, release `24a3521`. The course was a made-up one, CS-GY 6233, with four dated items, so the right answers were known before the run. Only the getting-started page was followed.
+
+| Check | Result (UTC) |
+|---|---|
+| Sign-in and connections | Signed in at 00:57:29; Dropbox, Google Calendar and Trello connected by 00:58:29 (Google showed "hasn't verified this app", as the page warns) |
+| Syllabus | Put in `Apps / Course Autopilot / Course Autopilot / CS-GY 6233`; listed on Your courses at 00:59:26 |
+| First request | "The assistant is busy right now" at 00:59:50: Gemini answered `503` on the third model call. Sent again a minute later, as the page says |
+| Assistant turn | `proposal_ready` at 01:01:12, 3 model calls, 9 changes (4 events, 4 cards, the course plan) |
+| Review | Every date and time checked against the syllabus **before** approving: all four right, including the change to daylight time (Mar 29 and May 13 are UTC−4, Feb 5 and Mar 9 UTC−5); an 11:59 PM deadline stayed on its day |
+| Execution | `done` at 01:01:39: 9 of 9 completed, none failed or uncertain |
+| Read back | The 4 events in Google Calendar at the proposed times, the 4 cards on the chosen Trello list, `course plan.md` in the course's Dropbox folder; Your courses shows 4 deadlines, 4 tasks, 1 document |
+| Errors | No error-level log lines or 5xx responses on `demo` during the run |
+
+About 4.5 minutes from start to the last change. **What it doesn't show:** how long a new student takes. The Trello board already existed and Dropbox had already approved the app during the `test` run, so connecting took one minute. One more thing seen: the `test` run's course (CS-GY 6083) is listed on `demo` too, with no deadlines, because both environments use the same Dropbox app folder for a person.
+
+**Remaining:** Jing's and Victor's runs.
