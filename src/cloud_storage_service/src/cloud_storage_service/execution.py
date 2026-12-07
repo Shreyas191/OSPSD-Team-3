@@ -47,7 +47,7 @@ from typing import TYPE_CHECKING, Any, Literal, cast
 
 from calendar_contract import CalendarError, CalendarService, CreateEvent, ErrorCode, ReplaceEvent
 from cloud_storage_api import DocumentStorage, StorageError
-from cloud_storage_api.errors import ConflictError, ProviderError
+from cloud_storage_api.errors import ConflictError, NotFoundError, ProviderError
 from course_autopilot_store import Database
 from course_autopilot_store.models import Approval, ChangeOutcome, ExternalRecord, Proposal
 from issue_tracker_contract import IssueProvider
@@ -58,12 +58,14 @@ from sqlalchemy import and_, or_, select, update
 from sqlalchemy.orm import Session
 
 from cloud_storage_service.connections import ProviderNotReadyError
+from cloud_storage_service.connectors import ConnectorError
 from cloud_storage_service.proposals import (
     COURSE_ROOT,
     ProposalError,
     changes_hash,
     get_owned,
     owned_record,
+    retire_record,
 )
 
 if TYPE_CHECKING:
@@ -263,13 +265,36 @@ def _run_change(  # noqa: PLR0913 (the run, the change and the providers)
             return None
         _record(session, user_id, proposal_id, index, change, Outcome("started", STARTED))
     with database.session() as session:
-        outcome = _run(session, user_id, change, verticals)
+        if change["op"] == "write_document" and _document_retired_since_proposal(
+            session,
+            user_id,
+            proposal_id,
+            change,
+        ):
+            outcome = _not_ours("document")
+        else:
+            outcome = _run(session, user_id, change, verticals)
         # Taken over during the write: the new run already made this change uncertain.
         if not _still_holds(session, proposal_id, run_id):
             _log_superseded(proposal_id, index, outcome)
             return None
         _record(session, user_id, proposal_id, index, change, outcome)
     return outcome
+
+
+def _document_retired_since_proposal(
+    session: Session,
+    user_id: uuid.UUID,
+    proposal_id: uuid.UUID,
+    change: dict[str, Any],
+) -> bool:
+    """Keep an existing approval from recreating a document retired after it was proposed."""
+    path = f"{COURSE_ROOT}/{change['course']}/{change['name']}"
+    record = owned_record(session, user_id, "document", path, include_deleted=True)
+    if record is None or record.deleted_at is None:
+        return False
+    proposal = get_owned(session, user_id, proposal_id)
+    return record.deleted_at >= proposal.created_at
 
 
 def _still_holds(session: Any, proposal_id: uuid.UUID, run_id: uuid.UUID) -> bool:  # noqa: ANN401
@@ -503,19 +528,30 @@ def _record(  # noqa: PLR0913 (the outcome needs its proposal, change and user)
         )
     if outcome.created:
         kind, record_id = outcome.created
-        session.add(
-            ExternalRecord(
-                user_id=user_id,
-                course_key=change["course"],
-                kind=kind,
-                provider_record_id=record_id,
-                created_by_proposal_id=proposal_id,
-            ),
+        previous = (
+            owned_record(session, user_id, kind, record_id, include_deleted=True)
+            if kind == "document"
+            else None
         )
+        if previous is not None and previous.deleted_at is not None:
+            # Dropbox uses the path as its ledger key, so a new file can reuse a retired key.
+            previous.deleted_at = None
+            previous.created_at = datetime.now(UTC)
+            previous.created_by_proposal_id = proposal_id
+        else:
+            session.add(
+                ExternalRecord(
+                    user_id=user_id,
+                    course_key=change["course"],
+                    kind=kind,
+                    provider_record_id=record_id,
+                    created_by_proposal_id=proposal_id,
+                ),
+            )
     if outcome.deleted:
         record = owned_record(session, user_id, *outcome.deleted)
         if record is not None:
-            record.deleted_at = datetime.now(UTC)
+            retire_record(session, record)
 
 
 def _run(session: Any, user_id: uuid.UUID, change: dict[str, Any], v: Verticals) -> Outcome:  # noqa: ANN401
@@ -524,8 +560,8 @@ def _run(session: Any, user_id: uuid.UUID, change: dict[str, Any], v: Verticals)
         return runner(session, user_id, change, v)
     except _Uncertain as e:
         return Outcome("uncertain", e.detail)
-    except ProviderNotReadyError as e:
-        # Not connected, refused, or needing setup: nothing was written.
+    except (ProviderNotReadyError, ConnectorError) as e:
+        # A connection could not be used: nothing was written.
         return Outcome("failed", e.message)
     except CalendarError as e:
         return _calendar_failure(e, change)
@@ -640,11 +676,27 @@ def _write_document(s: Any, u: uuid.UUID, c: dict[str, Any], v: Verticals) -> Ou
             v.storage.replace(path, content)
         else:
             v.storage.create(path, content)
+    except NotFoundError:
+        if ours:
+            return Outcome(
+                "failed",
+                "The document no longer exists in storage",
+                deleted=("document", path),
+            )
+        raise
     except ProviderError:
         msg = f"The upload of {path} may or may not have finished; check the file"
         raise _Uncertain(msg) from None
     # Read back the metadata, not the whole file: the size must match what we wrote.
-    if v.storage.get_metadata(path).size != len(content):
+    try:
+        size = v.storage.get_metadata(path).size
+    except NotFoundError:
+        return Outcome(
+            "failed",
+            "The document no longer exists in storage",
+            deleted=("document", path) if ours else None,
+        )
+    if size != len(content):
         msg = f"{path} reads back with a different size; check the file"
         raise _Uncertain(msg)
     if ours:
@@ -674,7 +726,8 @@ def _calendar_failure(e: CalendarError, change: dict[str, Any]) -> Outcome:
             "The calendar didn't confirm this change; check your calendar before retrying",
         )
     if e.code == ErrorCode.NOT_FOUND:
-        return Outcome("failed", "The event no longer exists in your calendar")
+        target = ("event", change["event_id"]) if "event_id" in change else None
+        return Outcome("failed", "The event no longer exists in your calendar", deleted=target)
     if e.code == ErrorCode.ACCESS_DENIED:
         return Outcome("failed", "The calendar refused access; reconnect Google Calendar")
     return Outcome("failed", "The calendar is unreachable; try again later")
@@ -688,7 +741,8 @@ def _issue_failure(e: ServiceError, change: dict[str, Any]) -> Outcome:
             "The issue tracker didn't confirm this change; check your board before retrying",
         )
     if e.code == IssueErrorCode.NOT_FOUND:
-        return Outcome("failed", "The card no longer exists on your board")
+        target = ("issue", change["issue_id"]) if "issue_id" in change else None
+        return Outcome("failed", "The card no longer exists on your board", deleted=target)
     if e.code == IssueErrorCode.ACCESS_DENIED:
         return Outcome("failed", "The issue tracker refused access; reconnect Trello")
     if e.cause == "provider_status=429":

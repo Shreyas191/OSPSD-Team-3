@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 
 from cloud_storage_service import execution, proposals
 from cloud_storage_service.connections import UserCalendar, UserIssues, UserStorage
+from cloud_storage_service.courses import read_plan_item
 from cloud_storage_service.errors import ErrorResponse, SharedErrorRoute, error_response
 from cloud_storage_service.identity import CurrentUser, Person, RequiredDatabase
 
@@ -71,7 +72,7 @@ ERRORS: dict[int | str, dict[str, Any]] = {
         401: "Not signed in",
         404: "No such proposal for this account",
         409: "The proposal isn't in a state that allows this, or its content changed",
-        503: "No database is configured, or running changes is paused (EXECUTION=disabled)",
+        503: "Target verification, the database, or execution is unavailable",
     }.items()
 }
 
@@ -106,13 +107,35 @@ def _error(e: proposals.ProposalError) -> JSONResponse:
     responses=ERRORS,
     response_model=ProposalResponse,
 )
-def create_proposal(
+def create_proposal(  # noqa: PLR0913 (each argument is a FastAPI dependency)
     body: proposals.ProposalCreate,
     user: CurrentUser,
     database: RequiredDatabase,
+    storage: UserStorage,
+    issues: UserIssues,
+    calendar: UserCalendar,
 ) -> ProposalResponse | JSONResponse:
     """Store a pending change set. Nothing changes in any provider."""
     try:
+        with database.session() as session:
+            records = list(dict.fromkeys(proposals.target_records(session, user, body.changes)))
+        verticals = execution.Verticals(storage, issues, calendar)
+        for record in records:
+            item = read_plan_item(record, verticals)
+            if item is None:
+                with database.session() as session:
+                    proposals.retire_record(session, record)
+                return error_response(
+                    400,
+                    "invalid_request",
+                    f"The targeted {record.kind} no longer exists",
+                )
+            if not item.available:
+                return error_response(
+                    503,
+                    "provider_unavailable",
+                    f"Could not verify the targeted {record.kind}",
+                )
         with database.session() as session:
             return _response(session, proposals.create(session, user, body))
     except proposals.ProposalError as e:

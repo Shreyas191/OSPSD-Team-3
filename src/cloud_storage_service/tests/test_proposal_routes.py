@@ -11,6 +11,7 @@ from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
+from unittest.mock import Mock
 
 import pytest
 from calendar_contract import CalendarError, CreateEvent, Event
@@ -505,6 +506,120 @@ def test_bob_cant_target_alices_records(v: Verticals, http: TestClient) -> None:
 
     assert response.status_code == 400
     assert len(v.issues.list_issues(limit=10)) == 1
+
+
+def test_proposal_rechecks_a_card_from_an_older_plan(
+    v: Verticals,
+    http: TestClient,
+    database: Database,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Refuse an unavailable or stale card and retire it only after a confirmed miss."""
+    initial = propose(http, EVENT, ISSUE)
+    approve(http, initial)
+    card_id = created(execute(http, initial), "card")
+    assert http.get(f"/courses/{COURSE}/plan", headers=ALICE).status_code == 200
+    payload = {"changes": [{"op": "delete_issue", "course": COURSE, "issue_id": card_id}]}
+    calendar_get = Mock(wraps=v.calendar.get)
+    monkeypatch.setattr(v.calendar, "get", calendar_get)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            v.issues,
+            "get_issue",
+            Mock(side_effect=ServiceError(IssueErrorCode.ACCESS_DENIED, "Denied")),
+        )
+        unavailable = http.post("/proposals", json=payload, headers=ALICE)
+    assert unavailable.status_code == 503
+    assert unavailable.json()["error"]["code"] == "provider_unavailable"
+    with database.session() as session:
+        assert (
+            session.scalars(
+                select(ExternalRecord.deleted_at).where(ExternalRecord.kind == "issue"),
+            ).one()
+            is None
+        )
+
+    assert http.post("/proposals", json=payload, headers=ALICE).status_code == 201
+    v.issues.delete_issue(card_id)
+    missing = http.post("/proposals", json=payload, headers=ALICE)
+
+    assert missing.status_code == 400
+    assert "no longer exists" in missing.json()["error"]["message"]
+    calendar_get.assert_not_called()
+    with database.session() as session:
+        assert (
+            session.scalars(
+                select(ExternalRecord.deleted_at).where(ExternalRecord.kind == "issue"),
+            ).one()
+            is not None
+        )
+
+
+@pytest.mark.parametrize("op", ["update_event", "delete_event", "update_issue", "delete_issue"])
+def test_execution_retires_a_target_that_disappeared_after_approval(
+    op: str,
+    v: Verticals,
+    http: TestClient,
+    database: Database,
+) -> None:
+    """A provider-confirmed miss retires the target without claiming the change succeeded."""
+    is_event = op.endswith("event")
+    initial = propose(http, EVENT if is_event else ISSUE)
+    approve(http, initial)
+    record_id = created(execute(http, initial), "event" if is_event else "card")
+    change = {"course": COURSE, "op": op, "event_id" if is_event else "issue_id": record_id}
+    if op == "update_event":
+        change.update(title="Moved midterm", start=EVENT["start"], end=EVENT["end"])
+    if op == "update_issue":
+        change["title"] = "Moved midterm"
+    pending = propose(http, change)
+    approve(http, pending)
+    if is_event:
+        v.calendar.delete(record_id)
+    else:
+        v.issues.delete_issue(record_id)
+
+    result = execute(http, pending)
+
+    assert statuses(result) == ["failed"]
+    assert "no longer exists" in result["outcomes"][0]["detail"]
+    with database.session() as session:
+        assert session.scalars(select(ExternalRecord.deleted_at)).one() is not None
+    assert http.post("/proposals", json={"changes": [change]}, headers=ALICE).status_code == 400
+
+
+@pytest.mark.parametrize("load_plan", [False, True])
+def test_a_deleted_document_requires_a_new_proposal_to_recreate_it(
+    v: Verticals,
+    http: TestClient,
+    database: Database,
+    *,
+    load_plan: bool,
+) -> None:
+    """Retire missing documents during reads or execution and reuse the ledger key on create."""
+    initial = propose(http, DOC)
+    approve(http, initial)
+    assert execute(http, initial)["status"] == "done"
+    path = f"/courses/{COURSE}/plan"
+    assert http.get(path, headers=ALICE).json()["items"][0]["available"]
+    replacement = propose(http, {**DOC, "content": NEW_PLAN})
+    approve(http, replacement)
+    v.storage.delete(PLAN)
+    if load_plan:
+        assert http.get(path, headers=ALICE).json()["items"] == []
+
+    assert statuses(execute(http, replacement)) == ["failed"]
+    assert statuses(execute(http, replacement)) == ["failed"]
+    with database.session() as session:
+        assert session.scalars(select(ExternalRecord.deleted_at)).one() is not None
+
+    recreate = propose(http, {**DOC, "content": NEW_PLAN})
+    approve(http, recreate)
+    assert execute(http, recreate)["status"] == "done"
+    assert v.storage.get_metadata(PLAN).size == len(NEW_PLAN.encode())
+    with database.session() as session:
+        assert session.scalars(select(ExternalRecord.deleted_at)).one() is None
 
 
 def test_ownership_is_checked_again_when_the_proposal_runs(v: Verticals, http: TestClient) -> None:

@@ -304,8 +304,8 @@ TOOL_SPECS: tuple[ToolSpec, ...] = (
     ToolSpec(
         "get_course_plan",
         "List the events, cards and documents Course Autopilot already created for a course, "
-        "with their IDs. Use the full plan before changing or removing anything. For an upcoming "
-        "work summary, pass start_date, end_date and time_zone together to get only live, "
+        "with their IDs and availability. Use the full plan before changing or removing anything. "
+        "For upcoming work, pass start_date, end_date and time_zone together to get only live, "
         "upcoming deadlines within the inclusive local date range. Omit course in this mode "
         "to summarize all courses.",
         {
@@ -328,7 +328,7 @@ TOOL_SPECS: tuple[ToolSpec, ...] = (
         "end must be after its start. Something that happens over a time (an exam, a quiz, a "
         "class) keeps its own start and end. Only something due at a single time (an "
         "assignment, a report) becomes an event that ends at the due time and starts 30 "
-        "minutes earlier. update and delete may only use IDs from get_course_plan.",
+        "minutes earlier. Update and delete may only use IDs marked available in get_course_plan.",
         {
             "type": "object",
             "properties": {
