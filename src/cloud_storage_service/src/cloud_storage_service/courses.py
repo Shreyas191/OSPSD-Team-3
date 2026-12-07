@@ -16,11 +16,14 @@ Nothing here writes to a provider.
 
 import io
 import logging
+import uuid
 from typing import Any
 
+import httpx
 from calendar_contract import CalendarError
 from cloud_storage_api import StorageError
 from cloud_storage_api.errors import NotFoundError, PermissionDeniedError, ProviderUnavailableError
+from course_autopilot_store import Database
 from course_autopilot_store.models import ExternalRecord
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
@@ -37,7 +40,9 @@ from cloud_storage_service.connections import (
     UserIssues,
     UserStorage,
 )
+from cloud_storage_service.connectors import ConnectorError
 from cloud_storage_service.errors import ErrorResponse, SharedErrorRoute, error_response
+from cloud_storage_service.execution import Verticals
 from cloud_storage_service.identity import CurrentUser, RequiredDatabase
 
 logger = logging.getLogger(__name__)
@@ -280,12 +285,13 @@ def _pdf_text(content: bytes) -> str | None:
 
 
 @router.get("/{course}/plan", responses=ERRORS, response_model=CoursePlan)
-def get_course_plan(
+def get_course_plan(  # noqa: PLR0913 (each argument is a FastAPI dependency)
     course: str,
     user: CurrentUser,
     database: RequiredDatabase,
     issues: UserIssues,
     calendar: UserCalendar,
+    storage: UserStorage,
 ) -> CoursePlan | JSONResponse:
     """Return the live records our proposals created for this course, read from each provider.
 
@@ -296,6 +302,16 @@ def get_course_plan(
         _course(course)
     except _BadName as e:
         return error_response(400, "invalid_request", str(e))
+    return get_latest_service_states(course, user, database, Verticals(storage, issues, calendar))
+
+
+def get_latest_service_states(
+    course: str,
+    user: uuid.UUID,
+    database: Database,
+    verticals: Verticals,
+) -> CoursePlan:
+    """Reconcile the course's active ledger records and return their current state."""
     with database.session() as session:
         records = list(
             session.scalars(
@@ -310,25 +326,53 @@ def get_course_plan(
             ),
         )
     items = []
+    missing = []
     for record in records:
-        rid = record.provider_record_id
-        try:
-            if record.kind == "event":
-                event = calendar.get(rid)
-                items.append(
-                    PlanItem(
-                        kind="event",
-                        id=rid,
-                        title=event.title,
-                        start=event.start,
-                        end=event.end,
-                    ),
-                )
-            elif record.kind == "issue":
-                items.append(PlanItem(kind="issue", id=rid, title=issues.get_issue(rid).title))
-            else:
-                items.append(PlanItem(kind="document", id=rid, title=rid.rsplit("/", 1)[-1]))
-        except (CalendarError, ServiceError, ProviderNotReadyError) as e:
-            logger.warning("Plan read of a %s failed (%s)", record.kind, e.code)
-            items.append(PlanItem(kind=record.kind, id=rid, title="", available=False))
+        item = read_plan_item(record, verticals)
+        if item is None:
+            missing.append(record)
+        else:
+            items.append(item)
+    if missing:
+        with database.session() as session:
+            for record in missing:
+                proposals.retire_record(session, record)
     return CoursePlan(course=course, items=items)
+
+
+def read_plan_item(record: ExternalRecord, verticals: Verticals) -> PlanItem | None:
+    """Read a tracked record, returning None only when its provider confirms it is missing."""
+    rid = record.provider_record_id
+    try:
+        if record.kind == "event":
+            event = verticals.calendar.get(rid)
+            return PlanItem(
+                kind="event",
+                id=rid,
+                title=event.title,
+                start=event.start,
+                end=event.end,
+            )
+        if record.kind == "issue":
+            issue = verticals.issues.get_issue(rid, fresh=True)
+            return PlanItem(kind="issue", id=rid, title=issue.title)
+        if record.kind == "document":
+            info = verticals.storage.get_metadata(rid)
+            # The storage contract only sets type on list entries. Folders have no size.
+            if info.size is not None:
+                return PlanItem(kind="document", id=rid, title=info.name)
+    except (StorageError, CalendarError, ServiceError) as e:
+        # All three contracts use the same code for a confirmed miss.
+        if e.code == NotFoundError.code:
+            return None
+    except (
+        ProviderNotReadyError,
+        ConnectorError,
+        TimeoutError,
+        ConnectionError,
+        PermissionError,
+        httpx.TransportError,
+    ):
+        pass
+    logger.warning("Could not verify tracked %s", record.kind)
+    return PlanItem(kind=record.kind, id=rid, title="", available=False)

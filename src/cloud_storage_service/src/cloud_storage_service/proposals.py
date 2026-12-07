@@ -18,6 +18,7 @@ records or records we didn't create.
 import hashlib
 import json
 import uuid
+from collections.abc import Iterator
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal, Self
 
@@ -25,7 +26,7 @@ from calendar_contract import CreateEvent as CalendarCreateEvent
 from course_autopilot_store.models import Approval, Conversation, ExternalRecord, Proposal
 from issue_tracker_contract.models import IssueCreate
 from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field, model_validator
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 MAX_CHANGES = 100
@@ -201,31 +202,60 @@ def owned_record(
     user_id: uuid.UUID,
     kind: str,
     record_id: str,
+    *,
+    include_deleted: bool = False,
 ) -> ExternalRecord | None:
-    """Return the live record of this kind that this user's proposals created, if any."""
-    return session.scalars(
-        select(ExternalRecord).where(
-            ExternalRecord.user_id == user_id,
-            ExternalRecord.kind == kind,
-            ExternalRecord.provider_record_id == record_id,
+    """Return a tracked record of this user's, requiring it to be active by default."""
+    query = select(ExternalRecord).where(
+        ExternalRecord.user_id == user_id,
+        ExternalRecord.kind == kind,
+        ExternalRecord.provider_record_id == record_id,
+    )
+    if not include_deleted:
+        query = query.where(ExternalRecord.deleted_at.is_(None))
+    return session.scalars(query).first()
+
+
+def retire_record(session: Session, record: ExternalRecord) -> None:
+    """Retire the observed record, preserving a concurrent retirement or recreation."""
+    session.execute(
+        update(ExternalRecord)
+        .where(
+            ExternalRecord.id == record.id,
+            ExternalRecord.created_at == record.created_at,
             ExternalRecord.deleted_at.is_(None),
-        ),
-    ).first()
+        )
+        .values(deleted_at=datetime.now(UTC)),
+    )
 
 
-def check_targets(session: Session, user_id: uuid.UUID, changes: list[dict[str, Any]]) -> None:
-    """Refuse any update or delete of a record this user's proposals didn't create."""
+def target_records(
+    session: Session,
+    user_id: uuid.UUID,
+    changes: list[Change],
+) -> Iterator[ExternalRecord]:
+    """Find tracked changes' targets, checking the recorded course and owner first."""
     for index, change in enumerate(changes):
-        target = _TARGET.get(change["op"])
-        if target and owned_record(session, user_id, target[1], change[target[0]]) is None:
-            msg = f"Change {index} targets a {target[1]} this account didn't create"
+        if isinstance(change, WriteDocumentChange):
+            record = owned_record(session, user_id, "document", change.path)
+            if record is not None:
+                yield record
+            continue
+        target = _TARGET.get(change.op)
+        if target is None:
+            continue
+        field, kind = target
+        record = owned_record(session, user_id, kind, getattr(change, field))
+        if record is None or record.course_key.lower() != change.course.lower():
+            msg = f"Change {index} targets a {kind} this account didn't create for this course"
             raise ProposalError(400, "invalid_request", msg)
+        yield record
 
 
 def create(session: Session, user_id: uuid.UUID, body: ProposalCreate) -> Proposal:
     """Validate ownership and store a pending proposal."""
     changes = canonical_changes(body.changes)
-    check_targets(session, user_id, changes)
+    list(target_records(session, user_id, body.changes))
     if body.conversation_id is not None:
         conversation = session.get(Conversation, body.conversation_id)
         if conversation is None or conversation.user_id != user_id:
