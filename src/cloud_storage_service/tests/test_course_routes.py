@@ -6,14 +6,18 @@ can't pass: T1 (another user's data is 404) and T11 (reads stay inside the cours
 
 from collections.abc import Iterator
 from typing import Any
+from unittest.mock import Mock
 
 import pytest
+from cloud_storage_api.errors import PermissionDeniedError
 from course_autopilot_store import Database
+from course_autopilot_store.models import ExternalRecord
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, select
 from sqlalchemy.pool import StaticPool
 
 from cloud_storage_service.app import app
+from cloud_storage_service.connections import ProviderNotReadyError
 from cloud_storage_service.courses import MAX_DOCUMENT_BYTES, MAX_TEXT_CHARACTERS
 from cloud_storage_service.database import get_database
 from cloud_storage_service.dependencies import get_calendar, get_document_storage, get_issue_tracker
@@ -125,6 +129,7 @@ EVENT = {
     "end": "2026-12-10T15:30:00-05:00",
 }
 ISSUE = {"op": "create_issue", "course": COURSE, "title": "[CS-GY 6083] Midterm"}
+DOCUMENT = {"op": "write_document", "course": COURSE, "name": "plan.md", "content": "# Plan"}
 
 
 # ----- Documents (#88, T11) -----
@@ -308,14 +313,15 @@ def test_courses_without_a_root_folder_is_empty(v: Verticals, http: TestClient) 
 
 
 def test_the_plan_reads_each_record_back(v: Verticals, http: TestClient) -> None:
-    """Courses without a root folder is empty."""
-    run_proposal(http, EVENT, ISSUE)
+    """The plan reports current data from all three providers."""
+    run_proposal(http, EVENT, ISSUE, DOCUMENT)
 
     body = http.get(f"/courses/{COURSE}/plan", headers=ALICE).json()
 
     assert [(i["kind"], i["title"], i["available"]) for i in body["items"]] == [
         ("event", "Midterm", True),
         ("issue", "[CS-GY 6083] Midterm", True),
+        ("document", "plan.md", True),
     ]
     assert body["items"][0]["start"] == EVENT["start"]
 
@@ -328,6 +334,73 @@ def test_the_plan_marks_unavailable_records(v: Verticals, http: TestClient) -> N
     items = http.get(f"/courses/{COURSE}/plan", headers=ALICE).json()["items"]
 
     assert [(i["kind"], i["available"]) for i in items] == [("event", False), ("issue", True)]
+
+
+def test_plan_reconciliation_retires_only_missing_records_for_this_user_and_course(
+    v: Verticals,
+    http: TestClient,
+    database: Database,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Look up tracked IDs directly, bypass the card cache, and skip retired rows on reload."""
+    run_proposal(http, EVENT, ISSUE, DOCUMENT)
+    run_proposal(http, {**EVENT, "course": "Another course"})
+    run_proposal(http, ISSUE, who=BOB)
+    plan_path = f"/courses/{COURSE.lower()}/plan"
+    items = http.get(plan_path, headers=ALICE).json()["items"]
+    ids = {item["kind"]: item["id"] for item in items}
+    v.calendar.delete(ids["event"])
+    v.issues.delete_issue(ids["issue"])
+    v.storage.delete(ids["document"])
+    v.storage.create(f"{FOLDER}/syllabus.pdf", b"untracked")
+    calendar_get = Mock(wraps=v.calendar.get)
+    issue_get = Mock(wraps=v.issues.get_issue)
+    metadata = Mock(wraps=v.storage.get_metadata)
+    monkeypatch.setattr(v.calendar, "get", calendar_get)
+    monkeypatch.setattr(v.issues, "get_issue", issue_get)
+    monkeypatch.setattr(v.storage, "get_metadata", metadata)
+
+    assert http.get(plan_path, headers=ALICE).json()["items"] == []
+    assert http.get(plan_path, headers=ALICE).json()["items"] == []
+    change = {"op": "delete_issue", "course": COURSE, "issue_id": ids["issue"]}
+    assert http.post("/proposals", json={"changes": [change]}, headers=ALICE).status_code == 400
+    calendar_get.assert_called_once_with(ids["event"])
+    issue_get.assert_called_once_with(ids["issue"], fresh=True)
+    metadata.assert_called_once_with(ids["document"])
+    with database.session() as session:
+        records = list(session.scalars(select(ExternalRecord)))
+        assert len(records) == 5
+        assert {r.provider_record_id for r in records if r.deleted_at is not None} == set(
+            ids.values(),
+        )
+
+
+def test_reconciliation_preserves_unverified_records_for_a_later_plan_load(
+    v: Verticals,
+    http: TestClient,
+    database: Database,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Timeouts, permission failures and reconnect errors leave all three ledger rows active."""
+    run_proposal(http, EVENT, ISSUE, DOCUMENT)
+    path = f"/courses/{COURSE}/plan"
+    with monkeypatch.context() as patch:
+        patch.setattr(v.calendar, "get", Mock(side_effect=TimeoutError))
+        patch.setattr(
+            v.issues,
+            "get_issue",
+            Mock(side_effect=ProviderNotReadyError("trello", "reconnect_needed", "Reconnect")),
+        )
+        patch.setattr(v.storage, "get_metadata", Mock(side_effect=PermissionDeniedError("Denied")))
+        items = http.get(path, headers=ALICE).json()["items"]
+
+    assert {item["kind"]: item["available"] for item in items} == dict.fromkeys(
+        ("event", "issue", "document"),
+        False,
+    )
+    with database.session() as session:
+        assert session.scalars(select(ExternalRecord.deleted_at)).all() == [None, None, None]
+    assert all(item["available"] for item in http.get(path, headers=ALICE).json()["items"])
 
 
 def test_another_users_plan_and_courses_are_empty(v: Verticals, http: TestClient) -> None:
