@@ -179,6 +179,16 @@ def _connection(c: dict[str, Any]) -> Connection:
     )
 
 
+def _database_unavailable(response: httpx.Response) -> bool:
+    """Return whether the API answered that its database couldn't be reached."""
+    if response.status_code != httpx.codes.SERVICE_UNAVAILABLE:
+        return False
+    try:
+        return bool(response.json()["error"]["code"] == "database_unavailable")
+    except (ValueError, KeyError, TypeError):
+        return False
+
+
 class _Service:
     """One of our services over HTTP, answering with the shared error body on failure."""
 
@@ -198,6 +208,10 @@ class _Service:
         extra: dict[str, Any] = {} if timeout is None else {"timeout": timeout}
         try:
             response = self._http.request(method, path, headers=headers, json=body, **extra)
+            # The database scales to zero when idle, and the first read after it can fail
+            # (#182). A read changes nothing, so it is asked once more.
+            if method == "GET" and _database_unavailable(response):
+                response = self._http.request(method, path, headers=headers, **extra)
         except httpx.HTTPError:
             raise BackendError(503, "unreachable") from None
         if response.is_error:

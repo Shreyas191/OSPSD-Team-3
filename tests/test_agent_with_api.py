@@ -125,7 +125,7 @@ def test_s1_question_then_proposal_then_approved_execution(world: World) -> None
     done = world.api.post(f"/proposals/{proposal['id']}/execute", headers=ALICE).json()
 
     assert done["status"] == "done"
-    assert [e.title for e in world.calendar._events.values()] == ["Midterm"]
+    assert [e.title for e in world.calendar._events.values()] == ["[CS-GY 6083] Midterm"]
     assert [i.title for i in world.issues._issues.values()] == [CARD["title"]]
 
 

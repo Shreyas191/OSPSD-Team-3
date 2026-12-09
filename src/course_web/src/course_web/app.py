@@ -43,7 +43,13 @@ from course_web.backend import (
     TrelloList,
 )
 from course_web.config import Settings
-from course_web.views import REMOVALS, STATUSES, change_views, courses_to_look_up
+from course_web.views import (
+    EVENT_WRITES,
+    REMOVALS,
+    STATUSES,
+    change_views,
+    courses_to_look_up,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -895,6 +901,7 @@ def _proposal_page(  # noqa: PLR0913 (what the page shows)
             "proposal": proposal,
             "changes": change_views(proposal.changes, proposal.outcomes, plans),
             "removes": any(c.get("op") in REMOVALS for c in proposal.changes),
+            "has_events": any(c.get("op") in EVENT_WRITES for c in proposal.changes),
             "status_text": STATUSES.get(proposal.status, proposal.status),
             "notice": notice,
             "conversation": conversation,

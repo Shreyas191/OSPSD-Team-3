@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from httpx import Client, MockTransport, ReadTimeout, Request, Response
 
 from course_web.app import NOTICES, SESSION_COOKIE, _plans
-from course_web.backend import Api, Proposal
+from course_web.backend import Api, BackendError, Outcome, Proposal
 from course_web.views import NOT_IN_PLAN, NOT_LOOKED_UP, change_views, when
 
 from .conftest import CARD, EVENT, PLAN, SESSION_TOKEN, FakeApi, changes_hash, csrf
@@ -760,3 +760,117 @@ def test_an_unreachable_api_is_asked_once() -> None:
 
     assert asked == ["/courses/C0/plan"]
     assert all(v.target_note == NOT_LOOKED_UP for v in change_views(changes, {}, plans))
+
+
+def test_a_done_change_links_to_where_it_can_be_checked() -> None:
+    """A done event opens its day in Google Calendar and a document its course folder (#182)."""
+    outcomes = {i: Outcome(i, "completed", "Created") for i in range(3)}
+
+    event, card, plan = change_views([EVENT, CARD, PLAN], outcomes)
+
+    assert event.link == "https://calendar.google.com/calendar/r/day/2026/12/3"
+    assert card.link == ""
+    assert plan.link == (
+        "https://www.dropbox.com/home/Apps/Course%20Autopilot/Course%20Autopilot/CS-GY%206083"
+    )
+
+
+@pytest.mark.parametrize("status", ["failed", "uncertain", "started"])
+def test_a_change_that_isnt_done_has_no_link(status: str) -> None:
+    """Only a done change is there to check."""
+    (event,) = change_views([EVENT], {0: Outcome(0, status, "")})
+
+    assert event.link == ""
+
+
+def test_the_results_page_shows_the_links(fake_api: FakeApi, browser: TestClient) -> None:
+    """After a run, the page links each done event and document."""
+    proposal_id = fake_api.add_proposal([EVENT, CARD, PLAN])
+    token = _signed_in(browser)
+    browser.post(
+        f"/proposals/{proposal_id}/approve",
+        data={
+            "csrf_token": token,
+            "changes_hash": changes_hash([EVENT, CARD, PLAN]),
+            "keep": ["0", "1", "2"],
+        },
+    )
+
+    page = unescape(browser.get(f"/proposals/{proposal_id}").text)
+
+    assert "Open that day in Google Calendar" in page
+    assert "Open the course folder in Dropbox" in page
+
+
+def test_a_proposal_with_events_explains_their_length(
+    fake_api: FakeApi,
+    browser: TestClient,
+) -> None:
+    """The 30-minute event for a single due time is explained before approval (#182)."""
+    with_event = fake_api.add_proposal([EVENT, CARD])
+    without = fake_api.add_proposal([CARD])
+    _signed_in(browser)
+
+    assert "30-minute event" in browser.get(f"/proposals/{with_event}").text
+    assert "30-minute event" not in browser.get(f"/proposals/{without}").text
+
+
+def _answers(*responses: Response) -> tuple[Api, list[str]]:
+    asked: list[str] = []
+    queue = list(responses)
+
+    def answer(request: Request) -> Response:
+        asked.append(f"{request.method} {request.url.path}")
+        return queue.pop(0)
+
+    return Api(Client(transport=MockTransport(answer), base_url="http://api.test")), asked
+
+
+DATABASE_DOWN = Response(503, json={"error": {"code": "database_unavailable", "message": "x"}})
+
+
+def test_a_read_is_asked_again_once_when_the_database_was_asleep() -> None:
+    """The first read after the database scaled to zero can fail; the page still loads (#182)."""
+    api, asked = _answers(DATABASE_DOWN, Response(200, json=[]))
+
+    assert api.courses(SESSION_TOKEN) == []
+    assert asked == ["GET /courses", "GET /courses"]
+
+
+def test_a_read_that_fails_twice_is_an_error() -> None:
+    """The second failure is shown, not retried again."""
+    api, asked = _answers(DATABASE_DOWN, DATABASE_DOWN)
+
+    with pytest.raises(BackendError) as raised:
+        api.courses(SESSION_TOKEN)
+
+    assert raised.value.code == "database_unavailable"
+    assert len(asked) == 2
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        Response(503, json={"error": {"code": "provider_unavailable", "message": "x"}}),
+        Response(503, text="not json"),
+        Response(500, json={"error": {"code": "database_unavailable", "message": "x"}}),
+    ],
+)
+def test_other_failures_arent_asked_again(response: Response) -> None:
+    """Only the database's own 503 is asked again."""
+    api, asked = _answers(response)
+
+    with pytest.raises(BackendError):
+        api.courses(SESSION_TOKEN)
+
+    assert len(asked) == 1
+
+
+def test_a_write_isnt_asked_again() -> None:
+    """A write that met the database's 503 isn't sent twice."""
+    api, asked = _answers(DATABASE_DOWN)
+
+    with pytest.raises(BackendError):
+        api.sign_out(SESSION_TOKEN)
+
+    assert asked == ["POST /auth/sign-out"]

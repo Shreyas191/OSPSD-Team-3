@@ -8,3 +8,4 @@
 {% if c.target_note %}<span class="detail">{{ c.target_note }}</span>{% endif %}
 {% if c.record_id %}<span class="detail">{% if c.removes %}Removes{% else %}Changes{% endif %} the one with ID {{ c.record_id }}</span>{% endif %}
 {% if c.outcome %}<span class="outcome {{ c.outcome_status }}">{{ c.outcome }}{% if c.detail %}: {{ c.detail }}{% endif %}</span>{% endif %}
+{% if c.link %}<a class="detail" href="{{ c.link }}" target="_blank" rel="noopener noreferrer">{{ c.link_label }}</a>{% endif %}
