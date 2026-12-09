@@ -9,6 +9,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
+from urllib.parse import quote
 
 from course_web.backend import Outcome, Plan
 
@@ -33,6 +34,14 @@ TARGETS = {
     "delete_issue": ("issue", "issue_id"),
 }
 REMOVALS = {"delete_event", "delete_issue"}
+EVENT_WRITES = {"create_event", "update_event"}
+
+# Where a done change can be checked (#182). The calendar contract and Trello's don't give a
+# record's own link, so an event links to its day in Google Calendar, and a document to its
+# course folder: the Dropbox app people connect to keeps its files in Apps/Course Autopilot,
+# and the API keeps courses in its "Course Autopilot" folder there.
+CALENDAR_DAY = "https://calendar.google.com/calendar/r/day/{year}/{month}/{day}"
+DROPBOX_COURSE = "https://www.dropbox.com/home/Apps/Course%20Autopilot/Course%20Autopilot/{course}"
 
 NOT_IN_PLAN = "We couldn't find it among the events and cards we added for this course."
 NOT_LOOKED_UP = "We couldn't look up its name right now. Reload this page to try again."
@@ -77,6 +86,8 @@ class ChangeView:
     outcome: str
     outcome_status: str
     detail: str
+    link: str  # where to check a done change, or ""
+    link_label: str
 
 
 def when(start: str, end: str) -> str:
@@ -104,6 +115,24 @@ def when(start: str, end: str) -> str:
         if zone
         else f"{day}, {start_time} to {end_time}"
     )
+
+
+def check_link(change: dict[str, Any], status: str) -> tuple[str, str]:
+    """Return a link to check a done change in the provider, and its label, or two blanks."""
+    op = str(change.get("op", ""))
+    if status != "completed":
+        return "", ""
+    if op in EVENT_WRITES:
+        try:
+            start = datetime.fromisoformat(str(change.get("start", "")))
+        except ValueError:
+            return "", ""
+        url = CALENDAR_DAY.format(year=start.year, month=start.month, day=start.day)
+        return url, "Open that day in Google Calendar"
+    if op == "write_document":
+        course = quote(str(change.get("course", "")), safe="")
+        return DROPBOX_COURSE.format(course=course), "Open the course folder in Dropbox"
+    return "", ""
 
 
 def courses_to_look_up(changes: list[dict[str, Any]]) -> list[str]:
@@ -147,7 +176,8 @@ def change_views(
         op = str(change.get("op", ""))
         outcome = outcomes.get(index)
         target, target_when, target_note = _target(change, plans)
-        is_event = op in {"create_event", "update_event"}
+        is_event = op in EVENT_WRITES
+        link, link_label = check_link(change, outcome.status if outcome else "")
         views.append(
             ChangeView(
                 index=index,
@@ -166,6 +196,8 @@ def change_views(
                 outcome=OUTCOMES.get(outcome.status, outcome.status) if outcome else "",
                 outcome_status=outcome.status if outcome else "",
                 detail=outcome.detail if outcome else "",
+                link=link,
+                link_label=link_label,
             ),
         )
     return views

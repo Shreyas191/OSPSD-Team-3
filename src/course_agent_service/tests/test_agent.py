@@ -481,6 +481,22 @@ def test_code_not_the_model_works_out_each_offset(api: FakeApi) -> None:
     assert [c["start"] for c in sent] == ["2026-10-15T14:00:00-04:00", "2026-12-15T23:00:00-05:00"]
 
 
+def test_each_event_title_starts_with_its_course(api: FakeApi) -> None:
+    """A calendar search for the course finds its events (#182); a named course isn't repeated."""
+    named = {**EVENT, "title": "[cs-gy 6083] Final exam"}
+    long = {**EVENT, "title": "x" * 200}
+
+    toolbox(api).run(
+        call("propose_changes", course=COURSE, time_zone=ZONE, changes=[EVENT, named, long, CARD]),
+    )
+
+    sent = json.loads(api.requests[0].content)["changes"]
+    assert [c["title"] for c in sent[:2]] == ["[CS-GY 6083] Midterm", "[cs-gy 6083] Final exam"]
+    assert sent[2]["title"].startswith("[CS-GY 6083] x")
+    assert len(sent[2]["title"]) == 200
+    assert sent[3]["title"] == CARD["title"]
+
+
 def test_a_card_only_proposal_needs_no_time_zone(api: FakeApi) -> None:
     """A card-only proposal needs no time zone."""
     result = toolbox(api).run(call("propose_changes", course=COURSE, changes=[CARD]))

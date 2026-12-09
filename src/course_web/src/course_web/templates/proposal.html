@@ -15,6 +15,8 @@
   {% if removes %}<p class="notice"><strong>Some of these remove things from your calendar or Trello board.</strong>
   They start unchecked: check one only if you want it removed. If you leave any unchecked, you'll
   review the rest again and check them once more.</p>{% endif %}
+  {% if has_events %}<p>An assignment due at one time becomes a 30-minute event that ends when it's
+  due, so it shows in your calendar on the right day. An exam or a class keeps its own times.</p>{% endif %}
   <ul class="changes">
     {% for c in changes %}
     <li{% if c.removes %} class="removal"{% endif %}><label><input type="checkbox" name="keep" value="{{ c.index }}"{% if not c.removes %} checked{% endif %}> {% include "_change.html" %}</label></li>

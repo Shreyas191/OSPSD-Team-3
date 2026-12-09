@@ -165,11 +165,14 @@ class _ChangeArg(_Args):
     pass
 
 
+MAX_TITLE = 200
+
+
 class CreateEventArg(_ChangeArg):
     """A new calendar event."""
 
     op: Literal["create_event"]
-    title: str = Field(min_length=1, max_length=200)
+    title: str = Field(min_length=1, max_length=MAX_TITLE)
     start: NaiveDatetime
     end: NaiveDatetime
 
@@ -179,7 +182,7 @@ class UpdateEventArg(_ChangeArg):
 
     op: Literal["update_event"]
     event_id: str = Field(min_length=1)
-    title: str = Field(min_length=1, max_length=200)
+    title: str = Field(min_length=1, max_length=MAX_TITLE)
     start: NaiveDatetime
     end: NaiveDatetime
 
@@ -195,7 +198,7 @@ class CreateIssueArg(_ChangeArg):
     """A new card."""
 
     op: Literal["create_issue"]
-    title: str = Field(min_length=1, max_length=200)
+    title: str = Field(min_length=1, max_length=MAX_TITLE)
 
 
 class UpdateIssueArg(_ChangeArg):
@@ -203,7 +206,7 @@ class UpdateIssueArg(_ChangeArg):
 
     op: Literal["update_issue"]
     issue_id: str = Field(min_length=1)
-    title: str = Field(min_length=1, max_length=200)
+    title: str = Field(min_length=1, max_length=MAX_TITLE)
 
 
 class DeleteIssueArg(_ChangeArg):
@@ -236,6 +239,17 @@ ChangeArg = Annotated[
 _TIMED = (CreateEventArg, UpdateEventArg)
 
 
+def course_title(course: str, title: str) -> str:
+    """Return an event title that starts with its course, so a calendar search finds it (#182).
+
+    A title that already names the course in brackets is kept as it is.
+    """
+    prefix = f"[{course}]"
+    if prefix.casefold() in title.casefold():
+        return title
+    return f"{prefix} {title}"[:MAX_TITLE]
+
+
 class ProposeArgs(_Args):
     """A change set for one course; event times are local to ``time_zone``."""
 
@@ -260,6 +274,7 @@ class ProposeArgs(_Args):
         for change in self.changes:
             body = {"course": self.course, **change.model_dump(mode="json")}
             if isinstance(change, _TIMED):
+                body["title"] = course_title(self.course, change.title)
                 zone = self.time_zone or "UTC"
                 body["start"] = localize(change.start, zone).isoformat()
                 body["end"] = localize(change.end, zone).isoformat()
