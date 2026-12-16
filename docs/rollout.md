@@ -159,6 +159,17 @@ gcloud run services describe course-agent-demo --region=us-central1 --format=jso
 
 **Drill:** run on Dec 4 on `test`; results in [section 10](#agent-release-rollback-dec-4).
 
+**Whole-release drill (Dec 3, on `test`):** the release `c7f89c7` was rolled back to the previous one, `9a417d2`, and forward again, with the commands above.
+- **Order:** interface, then agent, then API; forward in the opposite order.
+- **Rollback:** 71 s for all three.
+  - The interface and the API switched in about 4 s each.
+  - The agent took 62 s, because its old revision had scaled to zero and Cloud Run started an instance before moving traffic.
+- **Forward:** 13 s for all three.
+- **Checks:**
+  - Every service answered `/health` with `200` on the old release.
+  - The request log shows the old revisions serving (`course-web-test-00055-yud`, `course-agent-test-00083-suy`, `cloud-storage-service-test-00174-tor`), then the current ones again.
+  - No migration lies between the two releases.
+
 ## 5. Game day
 
 A planned failure on `test`, recovered by a teammate who didn't write the runbook, using only the runbook and the dashboards.
@@ -195,6 +206,34 @@ It needs access to the team's Neon project (Shreyas owns it).
 
 **Run on Dec 5** against a fresh disposable PostgreSQL 18 instance (matching Neon's PostgreSQL 18) rather than Neon itself, because the Neon account holder was unavailable and the rest of the team failed to ask him for access ahead of time (an oversight on all teammates' parts). Results in [section 10](#backup-restore-dec-5).
 
+Two drills on `demo`'s own data had already run on Dec 3, by the account holder:
+
+**Neon point-in-time restore (Dec 3, 8:47 PM EST; T = Dec 4, 01:47:00 UTC): passed.**
+- **The branch:** a new branch `restore-drill`, created from the production branch (the `demo` database's compute) as it was at `T`, with the console's point-in-time option. That gives the same result as steps 2–3 in one step, without the `_old` branch. Creating it took **about a minute**.
+- **The comparison:** read-only queries against both branches, with neither connection string shown:
+  - Schema `0005` on both.
+  - For every table (users, sessions, conversations, messages, proposals, approvals, change outcomes, external records, provider connections), the rows up to `T` are the same rows, with nothing missing or extra.
+  - The branch holds nothing from after `T`.
+  - Proposals are identical field by field.
+  - The comparison took 2.7 s.
+- **Clean-up:** the branch was deleted right after.
+
+**The daily dump, restored (Dec 3):** the drill for damage noticed after 6 hours.
+- **The dump:** `demo/2026-12-03T090215Z.dump` (04:02 ET, 35 KB), made by `pg_dump` 18.7 from PostgreSQL 18.7.
+- **The restore:** into a disposable PostgreSQL 17.10 database on a laptop, reachable only from that machine. `pg_restore` 17 reads the dump (archive format 1.16). The restore took under a second (`--exit-on-error`, no errors) and brought back 13 tables.
+- **User data, against `demo` at the dump time** (read-only queries):
+  - Every row that existed then and still exists is in the restore: users, conversations, messages, proposals, approvals, change outcomes, external records.
+  - Proposals and messages are field-for-field identical.
+  - The only rows in the restore but not in `demo` are ones deleted since:
+    - 3 sessions that ended;
+    - the 3 provider connections replaced when the account reconnected through the new Dropbox app (#155);
+    - one sign-in attempt and one connection attempt, both already used.
+- **Service health:** the API service (release `c7f89c7`) started on the restored database with nothing to migrate (schema `0005`, the current one), and `/health/database` answered `200`.
+- **Not checked:**
+  - Provider tokens were not decrypted: that needs `token-encryption-key-demo`, which stayed in Secret Manager.
+  - Pointing a deployed service at a restored database (`database-url-<env>`) was not rehearsed.
+- **Clean-up:** the dump and the database were deleted afterwards.
+
 ## 7. Data loss and recovery time
 
 How much work a failure can lose, and how long until students can use the product again. The times are targets: the measured ones come from HW2's rollback drill; the others are checked by the drills above.
@@ -202,10 +241,10 @@ How much work a failure can lose, and how long until students can use the produc
 | Failure | Data lost | Back in service within | Basis |
 |---|---|---|---|
 | Bad release, caught by the smoke check | none | 0: it never gets traffic | the pipeline's gate (HW2 [rollback drill](rollback-drill.md), evidence 1) |
-| Bad release that reached users | none in our database; changes it made are kept, and those in students' accounts need finding | **5 minutes** from deciding to roll back: the traffic switch took 4 s, then the smoke check | measured in HW2 for the traffic switch; the rest is assumed |
+| Bad release that reached users | none in our database; changes it made are kept, and those in students' accounts need finding | **5 minutes** from deciding to roll back: the traffic switch took 4 s, then the smoke check | measured in HW2 for the traffic switch. Dec 3 on `test`: 71 s for all three services, 62 s of it the agent's cold start (section 4) |
 | Assistant misbehaving | none | **5 minutes**: one setting, one new revision | assumed; the game day measures a similar change |
-| Database damaged (a bad migration, a bug that overwrites rows), **noticed within 6 hours** | none: restore to just before the damage | **1 hour**: find the time, restore, check | assumed until the restore drill (section 6) |
-| The same, **noticed later** | everything since the last daily backup, up to **24 hours** | **2 hours** to restore from the dump | assumed until the daily dump exists and one is restored |
+| Database damaged (a bad migration, a bug that overwrites rows), **noticed within 6 hours** | none: restore to just before the damage | **1 hour**: find the time, restore, check | the Neon point-in-time branch took about a minute and the check 2.7 s on Dec 3 (section 6). Finding the time and switching the service are not rehearsed, so the hour stays an estimate |
+| The same, **noticed later** | everything since the last daily backup, up to **24 hours** | **2 hours** to restore from the dump | restoring `demo`'s Dec 3 dump took under a second, plus about 15 minutes of checks (section 6). Moving the service to the restored database is not rehearsed, so the 2 hours stays an estimate |
 | Neon or Gemini down | none; turns and executions in progress stop with a fixed message (failure analysis) | when the provider is back | not in our control |
 
 **What a database loss costs students:** their courses, conversations, proposals and outcomes live in our database. The events, cards and documents we made live in their own accounts, so those survive. But a lost `external_records` row means we no longer know a record was ours, and later changes to it are refused as "not created by Course Autopilot". The student can still edit or delete it themselves.
@@ -270,6 +309,9 @@ The queries use a read-only database role (section 9). Each run also writes one 
 
 | Drill | Date | Result | Findings and fixes |
 |---|---|---|---|
+| Release rollback, all three services | Dec 3, `test` | **Passed.** Back 71 s, forward 13 s; old revisions served `/health` with `200` (section 4) | The agent's old revision starts cold (62 s) |
+| Neon point-in-time restore into a throwaway branch | Dec 3, `demo` | **Passed.** Branch at `T` created in about a minute; every table matches production at `T`, nothing missing, nothing after `T` (section 6) | Branch deleted after. Pointing a service at a restored branch not rehearsed |
+| `demo`'s daily dump restored into a disposable database | Dec 3 | **Passed.** Restored in under a second; every row that existed at the dump and still exists matches; the API runs on it (section 6) | Token decryption and moving a service to it not rehearsed |
 | Agent release rollback | Dec 4 | **Rollback restored turns in 5 s** with one command. **The gate didn't stop the faulty release on `test`**: it checks only `/health` there, so the release took all traffic for 57 s. See below | Template step added to section 4. #175 (misleading "no such conversation"); the `test` gate needs a smoke session (#165) |
 | Game day (model key rejected) | Dec 4 | **Recovered with the runbook as written, in 22 s.** Turns failed for 49 min, because the alert's email didn't reach the person responding. See below | #174 (alert recipients). Runbook: confirm with a test turn; query 2 h back, not 30 min |
 | Backup restore into a disposable database | Dec 5 | **Restored in 1.1 s** (`pg_dump --format=custom` → `pg_restore` on fresh PostgreSQL 18); all 6 table counts and app-level reads matched. **Not run on Neon** (account holder unavailable; team failed to request access). See below | Share Neon project access across the team before launch week; RPO is up to 24 h (daily dump) or ≤ 6 h (Neon PITR) |
