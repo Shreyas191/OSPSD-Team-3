@@ -43,6 +43,7 @@ nav:
   - 'Database Backup (HW3)': 'database-backup.md'
   - 'Launch Readiness (HW3)': 'readiness.md'
   - 'Load Test (HW3)': 'load-test.md'
+  - 'Launch Week (HW3)': 'launch-week.md'
   - 'Failure Analysis (HW3)': 'failure-analysis.md'
   - 'Assumption Tests (HW3)': 'assumption-tests.md'
   - 'S3 Upcoming-Work Evaluation (HW3)': 's3-evaluation.md'
